@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "django",
+  "regions": ["sin1"],
   "buildCommand": "python scripts/build.py",
   "functions": {
     "student_system/student_system/wsgi.py": {

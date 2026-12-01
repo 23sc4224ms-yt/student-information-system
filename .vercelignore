@@ -1,4 +1,5 @@
 .git/
+.vercel/
 .github/
 .env*
 .vscode/
