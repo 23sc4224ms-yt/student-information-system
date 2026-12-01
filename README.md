@@ -30,22 +30,33 @@ Keep an existing local `.env` when updating a checkout. It is ignored by Git.
 
 Open `http://127.0.0.1:8000/students/sign-in/`. Sign in with a username and password; the account determines access automatically.
 
-## Deploy with Render and Neon
+## Deploy with Vercel and Neon
 
-The repository includes a free-plan Render Blueprint in `render.yaml`. It uses an external PostgreSQL database, so records survive web-service restarts. It does not provision a paid Render database.
+The repository uses Vercel's native Django preset in `vercel.json` and PostgreSQL on Neon. Keep the Vercel project on the Hobby plan and the Neon project on the Free plan.
 
 1. Push this repository to GitHub. Do not upload `.env`, `backups/`, `venv/`, or database files.
 2. Create a project on the [Neon Free plan](https://neon.com/docs/introduction/plans). Copy its PostgreSQL connection URL, including `sslmode=require`.
-3. In [Render Blueprints](https://dashboard.render.com/blueprints), create a Blueprint from the GitHub repository. Keep the web-service plan set to **Free**.
-4. Put the Neon connection URL in the Blueprint's `DATABASE_URL` environment variable. Render generates `DJANGO_SECRET_KEY` and the initial `DJANGO_SUPERUSER_PASSWORD`; keep these values private.
-5. Deploy. The build installs dependencies and collects static files. Startup runs migrations and creates `campus_admin` if that account does not already exist. Restarts do not reset its password.
-6. Open the service's Render URL and sign in with `campus_admin` and the generated password from Render's environment settings. The health endpoint is `/healthz/`.
+3. In [Vercel New Project](https://vercel.com/new), import this GitHub repository. Use the Django framework preset and the repository root as the Root Directory. Django's `manage.py` is in the `student_system/` subdirectory.
+4. Set these environment variables for **Production** before deploying:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | Neon PostgreSQL connection URL with `sslmode=require` |
+   | `DJANGO_DEBUG` | `false` |
+   | `DJANGO_SECRET_KEY` | A newly generated random secret key |
+   | `DJANGO_SUPERUSER_USERNAME` | `campus_admin` |
+   | `DJANGO_SUPERUSER_PASSWORD` | A strong private password for the initial administrator |
+
+5. Deploy. The production build runs security checks, migrations, and initial administrator creation. Vercel installs dependencies and collects static files using its Django preset. Further deployments do not reset existing passwords.
+6. Open the Vercel project URL and sign in with the configured administrator credentials. The health endpoint is `/healthz/`.
 
 The hosted database starts with the course catalog and the administrator. Existing local records and passwords are not uploaded automatically. Importing local records is a separate database operation; keep exports out of GitHub.
 
-The [Render Free plan](https://render.com/docs/free) can sleep after inactivity and has usage limits. Neon also has free-plan quotas. These services need their own connected accounts.
+Preview builds skip migrations and administrator creation, so they cannot modify a shared production database during a build. Set up a separate Neon branch and initialize it explicitly if you want a working database for previews. Do not give preview deployments the production database credentials.
 
-Production runs with debug disabled, HTTPS redirects, secure cookies, and WhiteNoise static file serving. Render's hostname is automatically allowed. For a custom domain, set `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` to its hostname and HTTPS origin respectively.
+Production uses HTTPS redirects, secure cookies, and collected static files. Vercel's deployment, branch, and production hostnames are allowed from its system environment variables. For a custom domain, set `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` to its hostname and HTTPS origin respectively.
+
+The [Vercel Django guide](https://vercel.com/docs/frameworks/full-stack/django) describes the runtime and static file support. Vercel Hobby and Neon Free have usage limits and require connected accounts. The application uses PostgreSQL for persistent records rather than a local database file in the function.
 
 The current sign-in and password-change flows do not send email. If email features are added, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_USE_TLS` in the hosting environment. Name-based addresses stored in records do not create mailboxes.
 
@@ -57,4 +68,4 @@ The current sign-in and password-change flows do not send email. If email featur
 .\venv\Scripts\python.exe student_system\manage.py test students --noinput
 ```
 
-Tests use a separate PostgreSQL test database. GitHub Actions runs these checks with PostgreSQL on Linux. The Render startup command runs Gunicorn on Linux; local Windows development uses Django's `runserver`.
+Tests use a separate PostgreSQL test database. GitHub Actions runs these checks with PostgreSQL on Linux. Vercel loads the existing WSGI application; local development uses Django's `runserver`.

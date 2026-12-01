@@ -21,13 +21,30 @@ class JCRProductionConfigurationTests(SimpleTestCase):
             DJANGO_DEBUG='false',
             DJANGO_SECRET_KEY=secrets.token_urlsafe(64),
             DATABASE_URL='postgresql://deployment_check:unused@127.0.0.1:5432/deployment_check',
-            RENDER_EXTERNAL_HOSTNAME='deployment-check.onrender.com',
+            VERCEL='1',
+            VERCEL_URL='deployment-check.vercel.app',
         )
         result = subprocess.run(
             [sys.executable, str(manage), 'check', '--deploy', '--fail-level', 'WARNING'],
             env=env, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_preview_build_does_not_write_to_the_production_database(self):
+        root = Path(__file__).resolve().parents[2]
+        env = dict(
+            os.environ,
+            DJANGO_DEBUG='false',
+            DJANGO_SECRET_KEY=secrets.token_urlsafe(64),
+            DATABASE_URL='postgresql://deployment_check:unused@127.0.0.1:5432/deployment_check',
+            VERCEL='1', VERCEL_ENV='preview', VERCEL_URL='preview-check.vercel.app',
+        )
+        result = subprocess.run(
+            [sys.executable, str(root / 'scripts' / 'build.py')],
+            env=env, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('administrator creation skipped', result.stdout)
 
     def test_health_endpoint_is_accessible_without_signing_in(self):
         response = self.client.get(reverse('healthz'))

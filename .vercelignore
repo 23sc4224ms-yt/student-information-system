@@ -1,0 +1,11 @@
+.git/
+.github/
+.env*
+.vscode/
+venv/
+.venv/
+node_modules/
+backups/
+**/__pycache__/
+**/*.sqlite3
+student_system/staticfiles/

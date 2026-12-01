@@ -39,10 +39,11 @@ ALLOWED_HOSTS = [host.strip() for host in os.environ.get(
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.environ.get(
     'DJANGO_CSRF_TRUSTED_ORIGINS', '',
 ).split(',') if origin.strip()]
-JCR_RENDER_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
-if JCR_RENDER_HOSTNAME:
-    ALLOWED_HOSTS.append(JCR_RENDER_HOSTNAME)
-    CSRF_TRUSTED_ORIGINS.append(f'https://{JCR_RENDER_HOSTNAME}')
+for JCR_HOST_VARIABLE in ('VERCEL_URL', 'VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL'):
+    JCR_DEPLOYMENT_HOSTNAME = os.environ.get(JCR_HOST_VARIABLE, '').strip()
+    if JCR_DEPLOYMENT_HOSTNAME:
+        ALLOWED_HOSTS.append(JCR_DEPLOYMENT_HOSTNAME)
+        CSRF_TRUSTED_ORIGINS.append(f'https://{JCR_DEPLOYMENT_HOSTNAME}')
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
@@ -114,7 +115,8 @@ LOGOUT_REDIRECT_URL = 'login'
 JCR_DATABASE_URL = os.environ.get('DATABASE_URL', '')
 if JCR_DATABASE_URL:
     JCR_DATABASE_CONFIG = dj_database_url.parse(
-        JCR_DATABASE_URL, conn_max_age=60, conn_health_checks=True,
+        JCR_DATABASE_URL, conn_max_age=0 if os.environ.get('VERCEL') else 60,
+        conn_health_checks=True,
     )
     # Neon pooled connections use transaction pooling.
     JCR_DATABASE_CONFIG['DISABLE_SERVER_SIDE_CURSORS'] = True

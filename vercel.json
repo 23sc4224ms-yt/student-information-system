@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "django",
+  "buildCommand": "python scripts/build.py",
+  "functions": {
+    "student_system/student_system/wsgi.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{backups/**,venv/**,.venv/**,.env*,**/tests.py,**/test_*.py,**/__pycache__/**}"
+    }
+  }
+}
