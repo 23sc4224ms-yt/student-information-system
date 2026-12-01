@@ -1,0 +1,91 @@
+    <style>
+        /* Page */
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #e7f0fc 0%, #f2f7fd 55%, #f8fbff 100%);
+            color: #233f63;
+            font-family: "Segoe UI", Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Navigation */
+        .jcr-header { background: white; border-bottom: 1px solid #dbe7f4; }
+        .jcr-navigation { width: 90%; max-width: 1050px; margin: auto; padding: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        .jcr-brand { color: #194f8f; font-size: 17px; font-weight: 700; text-decoration: none; }
+        .jcr-links { display: flex; gap: 6px; flex-wrap: wrap; }
+        .jcr-nav-link { padding: 9px 14px; color: #526b8a; border-bottom: 2px solid transparent; font-size: 13px; font-weight: 600; text-decoration: none; }
+        .jcr-nav-link:hover { background: #eef4fc; color: #194f8f; }
+        .jcr-active { border-bottom-color: #2c74c4; color: #194f8f; }
+        a:focus-visible { outline: 3px solid #1f66b4; outline-offset: 3px; }
+
+        /* Home and about content */
+        .jcr-label { margin: 0 0 10px; color: #526e90; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+        .jcr-description { max-width: 650px; margin: 0 0 22px; color: #526b8a; font-size: 14px; line-height: 1.8; }
+        .jcr-button { display: inline-block; padding: 10px 17px; background: #accfec; color: #173c64; border-radius: 0; font-size: 13px; font-weight: 600; text-decoration: none; }
+        .jcr-button:hover { background: #96bfe2; }
+
+        /* Main container */
+        .jcr-container {
+            width: 90%;
+            max-width: 1050px;
+            margin: 28px auto;
+            padding: 30px;
+            background: white;
+            border: 1px solid #dce7f5;
+            border-radius: 0;
+            box-shadow: 0 16px 44px rgba(24, 77, 137, 0.09);
+        }
+        h1 { margin: 0 0 8px; color: #194f8f; font-size: 28px; font-weight: 750; letter-spacing: -0.5px; }
+        .jcr-directory { padding: 0; overflow: hidden; }
+
+        /* Gradient heading */
+        .jcr-directory-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            min-height: 132px;
+            padding: 30px 36px;
+            background: linear-gradient(115deg, #adcfee 0%, #91bee6 55%, #79addb 100%);
+        }
+        .jcr-directory-heading h1 { margin: 0 0 6px; color: #173c64; }
+        .jcr-directory-heading p { margin: 0; color: #173c64; font-size: 13px; }
+        .jcr-count {
+            flex-shrink: 0;
+            padding: 11px 20px;
+            color: #194f8f;
+            background: rgba(255, 255, 255, 0.4);
+            border: 1px solid #659bc7;
+            border-radius: 0;
+            font-size: 14px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        /* Student table */
+        .jcr-table-wrapper { padding: 22px 30px 28px; overflow-x: auto; }
+        .jcr-table-wrapper:focus-visible { outline: 3px solid #1f66b4; outline-offset: -3px; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0 8px; white-space: nowrap; }
+        th { padding: 5px 15px 8px; color: #4a6588; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-align: left; text-transform: uppercase; }
+        td { padding: 10px 15px; background: #f3f7fd; border-top: 1px solid #dbe7f4; border-bottom: 1px solid #dbe7f4; font-size: 12px; }
+        td:first-child { width: 7%; color: #1e61ac; border-left: 1px solid #dbe7f4; border-radius: 0; font-weight: 700; }
+        td:last-child { color: #4e6581; border-right: 1px solid #dbe7f4; border-radius: 0; }
+        tbody tr:hover td { background: #e9f1fc; }
+        .jcr-person { display: flex; align-items: center; gap: 12px; font-weight: 650; }
+        .jcr-avatar { display: inline-grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #a7cbeb, #79addb); color: #173c64; font-size: 14px; font-weight: 700; }
+        .jcr-empty { height: 90px; text-align: center; }
+
+        /* Small screens */
+        @media (max-width: 600px) {
+            .jcr-container { width: 94%; margin: 18px auto; padding: 20px; }
+            .jcr-directory { padding: 0; }
+            .jcr-directory-heading { padding: 23px 20px; min-height: 120px; flex-wrap: wrap; gap: 14px; }
+            .jcr-directory-heading h1 { font-size: 25px; }
+            .jcr-count { padding: 8px 14px; font-size: 12px; }
+            .jcr-table-wrapper { padding: 14px 14px 20px; }
+            th, td { padding-left: 12px; padding-right: 12px; }
+        }
+    </style>

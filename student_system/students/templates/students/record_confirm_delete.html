@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Delete {{ kind }} | JCR Campus{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url list_url %}">Back to {{ kind }} records</a>
+<section class="panel delete-panel" aria-labelledby="delete-heading"><div class="delete-symbol">{% include 'students/icon.html' with name='delete' %}</div><p class="eyebrow">CONFIRM DELETION</p><h1 id="delete-heading">Delete this {{ kind }}?</h1><p>You are about to permanently remove this record. This action cannot be undone.</p><div class="delete-record"><strong>{{ record.jcr_name }}</strong><span>{% if kind == 'student' %}{{ record.jcr_student_id }}{% else %}{{ record.jcr_teacher_id }}{% endif %}</span><span>{{ record.jcr_email }}</span></div><form method="post" data-record-form>{% csrf_token %}<div class="form-actions"><a href="{% url list_url %}" class="btn btn-secondary">Cancel, keep record</a><button type="submit" class="btn btn-danger">{% include 'students/icon.html' with name='delete' %} Confirm delete</button></div></form></section>
+{% endblock %}

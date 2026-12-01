@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block title %}Add {{ kind }} | JCR Campus{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url list_url %}">Back to {{ kind }}s</a>
+<div class="page-heading"><div><p class="eyebrow">ACADEMIC SETTINGS</p><h1>Add {{ kind }}</h1></div></div>
+<section class="panel catalog-form-panel"><div class="panel-heading"><h2>{{ kind|title }} information</h2><span class="muted small-copy">* Required fields</span></div><form method="post" class="record-form" novalidate data-record-form>{% csrf_token %}{% if form.errors %}<div class="notice notice-error" role="alert">Please correct the fields below. The {{ kind }} has not been saved.</div>{% endif %}{{ form|crispy }}<div class="form-actions"><a class="btn btn-secondary" href="{% url list_url %}">Cancel</a><button class="btn btn-primary" type="submit">Save {{ kind }}</button></div></form></section>
+{% endblock %}

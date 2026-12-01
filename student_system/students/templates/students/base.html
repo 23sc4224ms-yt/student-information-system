@@ -1,0 +1,33 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#142d3d">
+    <title>{% block title %}JCR Campus | Records Management{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'students/css/campus.css' %}?v=20261202-navy-header">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    {% include "students/navigation.html" %}
+    <div class="workspace">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="menu-toggle icon-button" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation">{% include 'students/icon.html' with name='menu' %}</button>
+                <div class="header-heading">
+                    <strong class="system-title">Student Information System</strong>
+                    <span class="breadcrumb-current">{% if section == 'home' %}Overview{% elif section == 'students' %}Students{% elif section == 'teachers' %}Teachers{% elif section == 'profile' %}My profile{% elif section == 'accounts' %}Sign-in accounts{% elif section == 'courses' %}Courses{% elif section == 'subjects' %}Subjects{% elif section == 'about' %}About{% else %}My account{% endif %}</span>
+                </div>
+            </div>
+        </header>
+        <main id="main-content" class="main-content" tabindex="-1">
+            {% if messages %}<div class="messages" aria-live="polite">{% for message in messages %}<div class="notice notice-{{ message.tags }}" role="status">{% include 'students/icon.html' with name='check' %}<span>{{ message }}</span></div>{% endfor %}</div>{% endif %}
+            {% block content %}{% endblock %}
+        </main>
+        <footer class="site-footer"><span>&copy; {% now 'Y' %} <strong>Student Information System.</strong> All rights reserved.</span><span>Student &amp; Teacher Records Management</span></footer>
+    </div>
+    <script src="{% static 'students/js/campus.js' %}" defer></script>
+</body>
+</html>

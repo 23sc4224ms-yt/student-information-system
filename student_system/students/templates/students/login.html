@@ -1,0 +1,7 @@
+{% extends 'students/auth_base.html' %}
+{% load crispy_forms_tags %}
+{% block content %}
+<div class="auth-form-wrap"><p class="eyebrow">WELCOME TO YOUR WORKSPACE</p><h2>Sign in to JCR Campus</h2><p class="auth-description">Enter your account details to continue.</p>
+{% if form.errors %}<div class="notice notice-error" role="alert">Sign-in was unsuccessful. Check your username and password.</div>{% endif %}
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">{{ form|crispy }}<button class="btn btn-primary auth-submit" type="submit">Sign in</button></form><div class="auth-help">Need an account or help with your password?<br>Contact your campus administrator.</div><p class="auth-role-note">Your access is determined automatically by the account assigned by your administrator.</p></div>
+{% endblock %}

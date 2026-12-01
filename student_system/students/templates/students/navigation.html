@@ -1,0 +1,19 @@
+<aside class="sidebar" id="sidebar">
+    <a class="brand" href="{% url 'home' %}"><span class="brand-mark">J</span><span><strong>JCR Campus<span class="brand-period">.</span></strong><small>RECORDS MANAGEMENT</small></span></a>
+    <div class="sidebar-rule"></div><p class="nav-label">WORKSPACE</p>
+    <nav class="main-navigation" aria-label="Main navigation">
+        {% if campus_role != 'student' %}<a href="{% url 'home' %}"{% if section == 'home' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='home' %} Overview</a>{% endif %}
+        {% if can_manage_students %}<a href="{% url 'student_list' %}"{% if section == 'students' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='students' %} Student records</a>{% endif %}
+        {% if is_campus_admin %}<a href="{% url 'teacher_list' %}"{% if section == 'teachers' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='teachers' %} Teacher records</a><a href="{% url 'account_list' %}"{% if section == 'accounts' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='eye' %} Sign-in accounts</a>{% else %}<a href="{% url 'my_profile' %}"{% if section == 'profile' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='info' %} My profile</a>{% endif %}
+        <span class="nav-label nav-label-inner">INFORMATION</span>
+        {% if is_campus_admin %}<a href="{% url 'course_list' %}"{% if section == 'courses' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='book' %} Courses</a><a href="{% url 'subject_list' %}"{% if section == 'subjects' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='book' %} Subjects</a>{% endif %}
+        <a href="{% url 'about' %}"{% if section == 'about' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='info' %} About the system</a>
+    </nav>
+    <div class="sidebar-bottom">
+        <div class="sidebar-signature"><span class="signature-mark">{{ request.user.username|first|upper }}</span><div><strong>{{ request.user.username }}</strong><small>{{ campus_role|title }} workspace</small></div></div>
+        <nav class="sidebar-account-actions" aria-label="Account">
+            <a class="sidebar-action" href="{% url 'password_change' %}">{% include 'students/icon.html' with name='lock' %} Change password</a>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="sidebar-action" type="submit">{% include 'students/icon.html' with name='logout' %} Log out</button></form>
+        </nav>
+    </div>
+</aside>

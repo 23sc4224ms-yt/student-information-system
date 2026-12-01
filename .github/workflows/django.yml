@@ -1,0 +1,37 @@
+name: Django checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: student_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-database-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_DEBUG: "true"
+      DJANGO_SECRET_KEY: ci-only-django-key-for-automated-tests-and-never-for-a-hosted-deployment
+      DB_PASSWORD: ci-only-database-password
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python student_system/manage.py check
+      - run: python student_system/manage.py makemigrations --check --dry-run
+      - run: python student_system/manage.py test students --noinput
