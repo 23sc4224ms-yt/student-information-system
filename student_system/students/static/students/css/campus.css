@@ -55,13 +55,13 @@ h3 { font-size: 1.1rem; font-weight: 650; }
 .sidebar-signature strong { font-size: .85rem; font-weight: 600; }
 .sidebar-signature small { color: #a6b9c4; font-size: .76rem; }
 .workspace { height: 100vh; height: 100dvh; min-height: 0; margin-left: 248px; display: flex; flex-direction: column; }
-.topbar { display: flex; align-items: center; flex-shrink: 0; min-height: 77px; padding: 14px 36px; border-bottom: 1px solid #304756; background: var(--navy); color: white; }
+.topbar { display: flex; align-items: center; flex-shrink: 0; min-height: 77px; padding: 14px 36px; border-bottom: 1px solid #cadfd7; background: #e6f4ef; color: var(--navy); }
 .topbar-left { display: flex; align-items: center; gap: 16px; min-width: 0; font-size: .875rem; }
 .header-heading { min-width: 0; }
-.system-title { display: block; color: white; font-size: 1.1rem; line-height: 1.3; }
-.breadcrumb-current { display: block; margin-top: 3px; color: #d0ece4; font-size: .75rem; font-weight: 600; line-height: 1.4; }
-.topbar .menu-toggle { flex-shrink: 0; color: white; }
-.topbar .menu-toggle:hover { color: white; background: #ffffff1f; border-color: #ffffff40; }
+.system-title { display: block; color: var(--navy); font-size: 1.1rem; line-height: 1.3; }
+.breadcrumb-current { display: block; margin-top: 3px; color: #48675f; font-size: .75rem; font-weight: 600; line-height: 1.4; }
+.topbar .menu-toggle { flex-shrink: 0; color: #1d5148; }
+.topbar .menu-toggle:hover { color: #1d5148; background: #d2e9e0; border-color: #a7cbbc; }
 .workspace-avatar { background: #e3eee9; color: #335a4c; border: 3px solid white; outline: 1px solid #e3eee9; }
 .main-content { width: 100%; max-width: 1680px; margin-inline: auto; padding: 34px 36px 42px; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
 .site-footer { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 12px 36px; border-top: 1px solid var(--line); background: white; color: var(--muted); font-size: .8rem; }
