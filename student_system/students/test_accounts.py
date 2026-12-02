@@ -329,3 +329,21 @@ class JCRAccountAccessTests(TestCase):
         self.student_user.refresh_from_db()
         self.assertTrue(self.student_user.check_password(new_password))
         self.assertIn('_auth_user_id', self.client.session)
+
+    def test_password_pages_include_eye_toggle_template_and_script(self):
+        self.client.logout()
+        login_response = self.client.get(reverse('login'))
+        self.assertContains(login_response, 'id="password-toggle-template"')
+        self.assertContains(login_response, 'data-eye-show')
+        self.assertContains(login_response, 'data-eye-hide')
+        self.assertContains(login_response, 'students/js/campus.js')
+
+        self.client.force_login(self.admin)
+        for route in ('account_create', 'password_change'):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'id="password-toggle-template"')
+                self.assertContains(response, 'data-eye-show')
+                self.assertContains(response, 'data-eye-hide')
+                self.assertContains(response, 'students/js/campus.js')

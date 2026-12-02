@@ -1,0 +1,11 @@
+{% if messages %}
+<div class="toast-region" aria-live="polite" aria-label="Notifications">
+    {% for message in messages %}
+    <div class="notice notice-{{ message.tags }} toast-message" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}" data-toast{% if 'success' in message.tags %} data-auto-dismiss="3000"{% endif %}>
+        {% include 'students/icon.html' with name='check' %}
+        <span>{{ message }}</span>
+        <button class="toast-close" type="button" aria-label="Dismiss notification" data-toast-close>{% include 'students/icon.html' with name='close' %}</button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}

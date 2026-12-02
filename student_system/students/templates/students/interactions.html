@@ -1,0 +1,18 @@
+<dialog class="confirmation-dialog" data-confirm-dialog aria-labelledby="confirmation-title" aria-describedby="confirmation-description">
+    <form method="dialog" class="confirmation-content">
+        <span class="confirmation-symbol">{% include 'students/icon.html' with name='info' %}</span>
+        <h2 id="confirmation-title">Confirm action</h2>
+        <p id="confirmation-description"></p>
+        <div class="confirmation-actions">
+            <button class="btn btn-secondary" value="cancel" autofocus>Cancel</button>
+            <button class="btn btn-primary" value="confirm" data-confirm-accept>Confirm</button>
+        </div>
+    </form>
+</dialog>
+<template id="password-toggle-template">
+    <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-describedby="password-toggle-warning">
+        <span data-eye-show>{% include 'students/icon.html' with name='eye' %}</span>
+        <span data-eye-hide hidden>{% include 'students/icon.html' with name='eye-off' %}</span>
+    </button>
+</template>
+<span id="password-toggle-warning" class="visually-hidden">Warning: this will display your password on the screen.</span>

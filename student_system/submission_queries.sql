@@ -9,7 +9,7 @@ ORDER BY jcr_student_id, id;
 -- Teacher records.
 SELECT jcr_teacher_id AS "Teacher ID", jcr_name AS "Full Name",
        jcr_age AS "Age", jcr_email AS "Email",
-       jcr_department AS "Department", jcr_subject AS "Subject"
+       jcr_department AS "Department", jcr_address AS "Address"
 FROM public.teachers
 ORDER BY jcr_teacher_id, id;
 

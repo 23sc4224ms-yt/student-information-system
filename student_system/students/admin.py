@@ -23,12 +23,6 @@ class JCRSubjectAdmin(admin.ModelAdmin):
     list_display = ('jcr_name',)
     search_fields = ('jcr_name',)
 
-    def save_model(self, request, obj, form, change):
-        old_name = Subject.objects.get(pk=obj.pk).jcr_name if change else None
-        super().save_model(request, obj, form, change)
-        if old_name and old_name != obj.jcr_name:
-            Teachers.objects.filter(jcr_subject__iexact=old_name).update(jcr_subject=obj.jcr_name)
-
 
 @admin.register(Students)
 class JCRStudentsAdmin(admin.ModelAdmin):
@@ -43,8 +37,8 @@ class JCRStudentsAdmin(admin.ModelAdmin):
 @admin.register(Teachers)
 class JCRTeachersAdmin(admin.ModelAdmin):
     form = TeacherForm
-    list_display = ('jcr_teacher_id', 'jcr_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_subject')
-    search_fields = ('jcr_teacher_id', 'jcr_name', 'jcr_email')
+    list_display = ('jcr_teacher_id', 'jcr_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address')
+    search_fields = ('jcr_teacher_id', 'jcr_name', 'jcr_email', 'jcr_address')
     readonly_fields = ('jcr_teacher_id',)
-    list_filter = ('jcr_department', 'jcr_subject')
+    list_filter = ('jcr_department',)
     list_per_page = 10

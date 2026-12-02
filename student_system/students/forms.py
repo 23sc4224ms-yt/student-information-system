@@ -5,6 +5,13 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from .models import Course, Students, Subject, Teachers
 
 
+JCR_ADDRESS_WIDGET_ATTRS = {
+    'rows': 3,
+    'placeholder': 'House / street, barangay, city or municipality, province',
+    'autocomplete': 'street-address',
+}
+
+
 class JCRRecordForm(forms.ModelForm):
     """Shared server-side rules for the two record directories."""
 
@@ -65,7 +72,7 @@ class StudentForm(JCRRecordForm):
         model = Students
         fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_course', 'jcr_year_level', 'jcr_address']
         widgets = {
-            'jcr_address': forms.Textarea(attrs={'rows': 3, 'placeholder': 'House / street, barangay, city or municipality, province', 'autocomplete': 'street-address'}),
+            'jcr_address': forms.Textarea(attrs=JCR_ADDRESS_WIDGET_ATTRS),
         }
 
     def clean_jcr_course(self):
@@ -79,29 +86,16 @@ class StudentForm(JCRRecordForm):
 
 
 class TeacherForm(JCRRecordForm):
-    jcr_subject = forms.ChoiceField(label='Subject')
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['jcr_subject'].choices = [('', 'Select a subject')] + [
-            (subject.jcr_name, subject.jcr_name) for subject in Subject.objects.all()
-        ]
-        current = self.instance.jcr_subject
-        if current and current not in dict(self.fields['jcr_subject'].choices):
-            self.fields['jcr_subject'].choices += [(current, current)]
-
     class Meta:
         model = Teachers
-        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_subject']
+        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address']
         widgets = {
             'jcr_department': forms.TextInput(attrs={'placeholder': 'e.g. Information Technology'}),
+            'jcr_address': forms.Textarea(attrs=JCR_ADDRESS_WIDGET_ATTRS),
         }
 
     def clean_jcr_department(self):
         return ' '.join(self.cleaned_data['jcr_department'].split())
-
-    def clean_jcr_subject(self):
-        return ' '.join(self.cleaned_data['jcr_subject'].split())
 
 
 class CourseForm(forms.ModelForm):
@@ -140,7 +134,10 @@ class SubjectForm(forms.ModelForm):
 class CampusAuthenticationForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['username'].widget.attrs.update(placeholder='Enter your username', autocomplete='username')
+        self.fields['username'].widget.attrs.update(
+            placeholder='Enter your username', autocomplete='username',
+            autocorrect='off', autocapitalize='none', spellcheck='false',
+        )
         self.fields['password'].widget.attrs.update(placeholder='Enter your password', autocomplete='current-password')
 
     def confirm_login_allowed(self, user):

@@ -7,8 +7,8 @@
 <div class="record-form-layout">
     <section class="panel form-panel" aria-labelledby="form-heading">
         <div class="panel-heading"><h2 id="form-heading">{{ kind|title }} information</h2><span class="muted small-copy">* Required fields</span></div>
-        {% if is_campus_admin %}<div class="record-catalog-actions">{% if kind == 'student' %}<a class="subtle-link" href="{% url 'course_create' %}">{% include 'students/icon.html' with name='plus' %} Add course</a>{% else %}<a class="subtle-link" href="{% url 'subject_create' %}">{% include 'students/icon.html' with name='plus' %} Add subject</a>{% endif %}</div>{% endif %}
-        <form method="post" class="record-form" novalidate data-record-form>
+        {% if is_campus_admin and kind == 'student' %}<div class="record-catalog-actions"><a class="subtle-link" href="{% url 'course_create' %}">{% include 'students/icon.html' with name='plus' %} Add course</a></div>{% endif %}
+        <form method="post" class="record-form" novalidate data-record-form data-confirm="{% if record %}Save the changes to this {{ kind }} record?{% else %}Add this {{ kind }} to the directory?{% endif %}" data-confirm-title="{% if record %}Save changes?{% else %}Add {{ kind }}?{% endif %}" data-confirm-button="{% if record %}Save changes{% else %}Add {{ kind }}{% endif %}">
             {% csrf_token %}
             {% if form.errors %}<div class="notice notice-error" role="alert"><span>Please correct the highlighted fields below. Your record has not been saved.</span></div>{% endif %}
             <div class="automatic-id"><span>{{ kind|title }} ID</span><strong>{% if record %}{% if kind == 'student' %}{{ record.jcr_student_id }}{% else %}{{ record.jcr_teacher_id }}{% endif %}{% else %}Assigned automatically when saved{% endif %}</strong><small>{% if record %}This ID stays the same when you edit the record.{% else %}Format: {% if kind == 'student' %}{{ student_id_example }}{% else %}{{ teacher_id_format }}{% endif %}. Each new {{ kind }} receives the next available number.{% endif %}</small></div><div class="crispy-fields">{{ form|crispy }}</div>

@@ -34,22 +34,28 @@ class JCRCatalogTests(TestCase):
         self.assertRedirects(response, reverse('student_list'))
         self.assertEqual(Students.objects.get(jcr_email='student2@example.com').jcr_course, 'BSED')
 
-    def test_added_subject_and_three_teacher_name_fields_are_saved(self):
-        response = self.client.post(reverse('subject_create'), {'jcr_name': '  Data   Science '})
-        self.assertRedirects(response, reverse('subject_list'))
-        self.assertIn('Data Science', dict(TeacherForm().fields['jcr_subject'].choices))
+    def test_teacher_form_uses_address_without_subject_and_saves_three_names(self):
+        self.assertNotIn('jcr_subject', TeacherForm().fields)
+        self.assertIn('jcr_address', TeacherForm().fields)
+        form_page = self.client.get(reverse('teacher_create'))
+        self.assertNotContains(form_page, 'Add subject')
+        self.assertNotContains(form_page, 'Select a subject')
         response = self.client.post(reverse('teacher_create'), jcr_teacher_data(
             2, jcr_first_name='  Maria ', jcr_middle_name=' Ana ', jcr_last_name=' Santos ',
-            jcr_subject='Data Science', jcr_name='Ignored Full Name',
+            jcr_address='456 Campus Ave, Manila', jcr_name='Ignored Full Name',
         ))
         self.assertRedirects(response, reverse('teacher_list'))
         teacher = Teachers.objects.get(jcr_email='teacher2@example.com')
         self.assertEqual(teacher.jcr_name, 'Maria Ana Santos')
+        self.assertEqual(teacher.jcr_address, '456 Campus Ave, Manila')
         self.assertEqual((teacher.jcr_first_name, teacher.jcr_middle_name, teacher.jcr_last_name), ('Maria', 'Ana', 'Santos'))
         response = self.client.get(reverse('teacher_list'))
         self.assertContains(response, 'Full Name</th>')
         self.assertContains(response, 'Maria Ana Santos')
         self.assertNotContains(response, 'First name</th>')
+        detail = self.client.get(reverse('teacher_detail', args=[teacher.pk]))
+        self.assertContains(detail, '456 Campus Ave, Manila')
+        self.assertNotContains(detail, '<dt>Subject</dt>')
 
     def test_teacher_names_required_except_middle_and_edit_keeps_id(self):
         for field in ('jcr_first_name', 'jcr_last_name'):
@@ -66,10 +72,10 @@ class JCRCatalogTests(TestCase):
         self.assertEqual(saved.jcr_name, 'Juan Reyes')
         self.assertEqual(saved.jcr_teacher_id, 'T-SC-0001')
 
-    def test_new_records_reject_unregistered_courses_and_subjects(self):
+    def test_new_records_reject_unregistered_courses_and_blank_teacher_address(self):
         for form in (
             StudentForm(data=jcr_student_data(2, jcr_course='UNREGISTERED')),
-            TeacherForm(data=jcr_teacher_data(2, jcr_subject='Unregistered subject')),
+            TeacherForm(data=jcr_teacher_data(2, jcr_address='   ')),
         ):
             self.assertFalse(form.is_valid())
         self.assertEqual(Students.objects.count(), 1)
@@ -102,13 +108,6 @@ class JCRCatalogTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.student.refresh_from_db()
         self.assertEqual(self.student.jcr_course, 'BSIT-NEW')
-        subject = Subject.objects.get(jcr_name='Web Development')
-        response = self.client.post(reverse('admin:students_subject_change', args=[subject.pk]), {
-            'jcr_name': 'Advanced Web Development', '_save': 'Save',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.teacher.refresh_from_db()
-        self.assertEqual(self.teacher.jcr_subject, 'Advanced Web Development')
 
 
 class JCRTeacherNameMigrationTests(TransactionTestCase):
@@ -131,15 +130,41 @@ class JCRTeacherNameMigrationTests(TransactionTestCase):
             Student.objects.create(**jcr_student_data(jcr_course='CUSTOM'))
             fields = [field.name for field in Teacher._meta.concrete_fields]
             original = list(Teacher.objects.values(*fields))
-            MigrationExecutor(connection).migrate(after)
-            self.assertEqual(list(Teachers.objects.values(*fields)), original)
-            record = Teachers.objects.get(pk=teacher.pk)
+            executor = MigrationExecutor(connection)
+            executor.migrate(after)
+            apps_after = executor.loader.project_state(after).apps
+            TeacherAfter = apps_after.get_model('students', 'Teachers')
+            SubjectAfter = apps_after.get_model('students', 'Subject')
+            CourseAfter = apps_after.get_model('students', 'Course')
+            self.assertEqual(list(TeacherAfter.objects.values(*fields)), original)
+            record = TeacherAfter.objects.get(pk=teacher.pk)
             self.assertEqual(record.jcr_first_name, 'Camille Dela')
             self.assertEqual(record.jcr_middle_name, '')
             self.assertEqual(record.jcr_last_name, 'Cruz')
-            self.assertTrue(Subject.objects.filter(jcr_name='Existing Subject').exists())
-            self.assertTrue(Course.objects.filter(jcr_code='CUSTOM').exists())
-            self.assertIn('Existing Subject', dict(TeacherForm(instance=record).fields['jcr_subject'].choices))
+            self.assertTrue(SubjectAfter.objects.filter(jcr_name='Existing Subject').exists())
+            self.assertTrue(CourseAfter.objects.filter(jcr_code='CUSTOM').exists())
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_teacher_address_migration_preserves_existing_teachers(self):
+        before = [('students', '0008_teacher_names_courses_subjects')]
+        after = [('students', '0009_teacher_address')]
+        executor = MigrationExecutor(connection)
+        try:
+            executor.migrate(before)
+            apps = executor.loader.project_state(before).apps
+            Teacher = apps.get_model('students', 'Teachers')
+            teacher = Teacher.objects.create(
+                jcr_teacher_id='T-SC-0099', jcr_first_name='Elena', jcr_last_name='Navarro',
+                jcr_name='Elena Navarro', jcr_age=39, jcr_email='elenanavarro@email.com',
+                jcr_department='General Education', jcr_subject='Communication',
+            )
+            MigrationExecutor(connection).migrate(after)
+            migrated = Teachers.objects.get(pk=teacher.pk)
+            self.assertEqual(migrated.jcr_name, 'Elena Navarro')
+            self.assertEqual(migrated.jcr_department, 'General Education')
+            self.assertEqual(migrated.jcr_address, '')
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
