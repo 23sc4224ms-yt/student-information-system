@@ -150,6 +150,7 @@ class Teachers(models.Model):
     jcr_age = models.PositiveSmallIntegerField('age', validators=jcr_age_validators)
     jcr_email = models.EmailField('email', unique=True)
     jcr_department = models.CharField('department', max_length=80)
+    jcr_subject = models.CharField('subject', max_length=100, default='')
     jcr_address = models.TextField('address', max_length=500, default='')
 
     class Meta:

@@ -22,21 +22,21 @@ class Command(BaseCommand):
         except ValidationError as error:
             raise CommandError('Enter a valid email domain.') from error
         jcr_samples = [
-            ('Maria Santos', 34, 'Information Technology', 'Quezon City, Metro Manila'),
-            ('Juan Reyes', 41, 'Business Administration', 'Makati City, Metro Manila'),
-            ('Ana Cruz', 29, 'Hospitality Management', 'Pasig City, Metro Manila'),
-            ('Paolo Garcia', 38, 'Information Technology', 'Taguig City, Metro Manila'),
-            ('Sofia Mendoza', 32, 'General Education', 'Manila, Metro Manila'),
-            ('Carlo Ramos', 45, 'Accountancy', 'Mandaluyong City, Metro Manila'),
-            ('Isabel Torres', 30, 'Office Administration', 'San Juan City, Metro Manila'),
-            ('Miguel Flores', 36, 'Information Technology', 'Marikina City, Metro Manila'),
-            ('Elena Navarro', 39, 'General Education', 'Paranaque City, Metro Manila'),
-            ('Rafael Aquino', 43, 'Business Administration', 'Las Pinas City, Metro Manila'),
-            ('Camille Dela Cruz', 28, 'Hospitality Management', 'Muntinlupa City, Metro Manila'),
-            ('Gabriel Lim', 35, 'Information Technology', 'Caloocan City, Metro Manila'),
+            ('Maria Santos', 34, 'Information Technology', 'Web Development', 'Quezon City, Metro Manila'),
+            ('Juan Reyes', 41, 'Business Administration', 'Business Management', 'Makati City, Metro Manila'),
+            ('Ana Cruz', 29, 'Hospitality Management', 'Food and Beverage Service', 'Pasig City, Metro Manila'),
+            ('Paolo Garcia', 38, 'Information Technology', 'Database Management', 'Taguig City, Metro Manila'),
+            ('Sofia Mendoza', 32, 'General Education', 'Mathematics', 'Manila, Metro Manila'),
+            ('Carlo Ramos', 45, 'Accountancy', 'Financial Accounting', 'Mandaluyong City, Metro Manila'),
+            ('Isabel Torres', 30, 'Office Administration', 'Office Management', 'San Juan City, Metro Manila'),
+            ('Miguel Flores', 36, 'Information Technology', 'Web Development', 'Marikina City, Metro Manila'),
+            ('Elena Navarro', 39, 'General Education', 'Communication', 'Paranaque City, Metro Manila'),
+            ('Rafael Aquino', 43, 'Business Administration', 'Business Management', 'Las Pinas City, Metro Manila'),
+            ('Camille Dela Cruz', 28, 'Hospitality Management', 'Tourism Management', 'Muntinlupa City, Metro Manila'),
+            ('Gabriel Lim', 35, 'Information Technology', 'Programming', 'Caloocan City, Metro Manila'),
         ]
         jcr_created = 0
-        for jcr_name, jcr_age, jcr_department, jcr_address in jcr_samples:
+        for jcr_name, jcr_age, jcr_department, jcr_subject, jcr_address in jcr_samples:
             if Teachers.objects.filter(jcr_name__iexact=jcr_name).exists():
                 continue
             email = f'{slugify(jcr_name).replace("-", "")}@{domain}'
@@ -44,7 +44,7 @@ class Command(BaseCommand):
             jcr_form = TeacherForm(data={
                 'jcr_first_name': first, 'jcr_middle_name': '', 'jcr_last_name': last, 'jcr_age': jcr_age,
                 'jcr_email': email,
-                'jcr_department': jcr_department, 'jcr_address': jcr_address,
+                'jcr_department': jcr_department, 'jcr_subject': jcr_subject, 'jcr_address': jcr_address,
             })
             if jcr_form.is_valid():
                 jcr_form.save()

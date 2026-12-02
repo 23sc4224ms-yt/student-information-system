@@ -29,7 +29,8 @@ def jcr_teacher_data(index=1, **changes):
         'jcr_teacher_id': f'T-SC-{index:04d}', 'jcr_name': f'Sample Teacher {index}',
         'jcr_first_name': 'Sample', 'jcr_middle_name': '', 'jcr_last_name': f'Teacher {index}',
         'jcr_age': 35, 'jcr_email': f'teacher{index}@example.com',
-        'jcr_department': 'Information Technology', 'jcr_address': '123 Faculty Street, Manila',
+        'jcr_department': 'Information Technology', 'jcr_subject': 'Web Development',
+        'jcr_address': '123 Faculty Street, Manila',
     }
     data.update(changes)
     return data
@@ -222,7 +223,12 @@ class JCRDirectoryTests(TestCase):
             for i in range(1, 14)
         ])
         Teachers.objects.bulk_create([
-            Teachers(**jcr_teacher_data(i, jcr_department='IT' if i <= 11 else 'Business', jcr_address='Quezon City' if i <= 11 else 'Makati City'))
+            Teachers(**jcr_teacher_data(
+                i,
+                jcr_department='IT' if i <= 11 else 'Business',
+                jcr_subject='Web' if i <= 11 else 'Accounting',
+                jcr_address='Quezon City' if i <= 11 else 'Makati City',
+            ))
             for i in range(1, 14)
         ])
 
@@ -247,12 +253,12 @@ class JCRDirectoryTests(TestCase):
         self.assertEqual(len(response.context['page_obj']), 1)
 
     def test_teacher_combined_filters_and_pagination_keep_query(self):
-        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT'})
+        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT', 'subject': 'Web'})
         self.assertEqual(response.context['page_obj'].paginator.count, 11)
-        self.assertContains(response, 'department=IT&amp;page=2')
-        self.assertNotContains(response, 'id="subject-filter"')
+        self.assertContains(response, 'department=IT&amp;subject=Web&amp;page=2')
+        self.assertContains(response, '>Subject</th>')
         self.assertContains(response, '>Address</th>')
-        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT', 'page': 2})
+        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT', 'subject': 'Web', 'page': 2})
         self.assertEqual(len(response.context['page_obj']), 1)
 
     def test_search_by_id_name_and_email(self):

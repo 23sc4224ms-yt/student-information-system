@@ -44,6 +44,10 @@ class JCRAutomaticStudentTests(TestCase):
         self.assertEqual(record.jcr_name, 'Edited Student 1')
 
     def test_middle_name_optional_and_full_name_combined(self):
+        self.assertFalse(StudentForm().fields['jcr_middle_name'].required)
+        self.assertFalse(TeacherForm().fields['jcr_middle_name'].required)
+        self.assertEqual(StudentForm().fields['jcr_middle_name'].widget.attrs.get('placeholder'), 'Middle name')
+        self.assertEqual(TeacherForm().fields['jcr_middle_name'].widget.attrs.get('placeholder'), 'Middle name')
         for middle, expected in (('', 'Maria Santos'), ('  Ana  ', 'Maria Ana Santos')):
             form = StudentForm(data=jcr_auto_student_data(jcr_first_name='  Maria ', jcr_middle_name=middle, jcr_last_name=' Santos '))
             self.assertTrue(form.is_valid(), form.errors)

@@ -105,17 +105,21 @@ def teacher_list(request):
     jcr_records = Teachers.objects.all()
     jcr_query = request.GET.get('q', '').strip()
     jcr_department = request.GET.get('department', '').strip()
+    jcr_subject = request.GET.get('subject', '').strip()
     if jcr_query:
         jcr_records = jcr_records.filter(
             Q(jcr_teacher_id__icontains=jcr_query) | Q(jcr_name__icontains=jcr_query) | Q(jcr_email__icontains=jcr_query)
         )
     if jcr_department:
         jcr_records = jcr_records.filter(jcr_department__iexact=jcr_department)
+    if jcr_subject:
+        jcr_records = jcr_records.filter(jcr_subject__iexact=jcr_subject)
     jcr_page = Paginator(jcr_records, 10).get_page(request.GET.get('page'))
     return render(request, 'students/teacher_list.html', {
         'section': 'teachers', 'kind': 'teacher', 'page_obj': jcr_page,
-        'q': jcr_query, 'selected_department': jcr_department,
+        'q': jcr_query, 'selected_department': jcr_department, 'selected_subject': jcr_subject,
         'department_options': Teachers.objects.order_by('jcr_department').values_list('jcr_department', flat=True).distinct(),
+        'subject_options': Teachers.objects.order_by('jcr_subject').values_list('jcr_subject', flat=True).distinct(),
         'total_count': Teachers.objects.count(), 'list_url': 'teacher_list', 'create_url': 'teacher_create',
     })
 

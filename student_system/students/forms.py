@@ -22,7 +22,7 @@ class JCRRecordForm(forms.ModelForm):
         self.fields['jcr_email'].help_text = "Enter the person's email address. Each record must have a unique email."
         for field, placeholder, autocomplete in (
             ('jcr_first_name', 'First name', 'given-name'),
-            ('jcr_middle_name', 'Middle name (optional)', 'additional-name'),
+            ('jcr_middle_name', 'Middle name', 'additional-name'),
             ('jcr_last_name', 'Last name', 'family-name'),
         ):
             self.fields[field].widget.attrs.update(placeholder=placeholder, autocomplete=autocomplete)
@@ -88,14 +88,18 @@ class StudentForm(JCRRecordForm):
 class TeacherForm(JCRRecordForm):
     class Meta:
         model = Teachers
-        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address']
+        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_subject', 'jcr_address']
         widgets = {
             'jcr_department': forms.TextInput(attrs={'placeholder': 'e.g. Information Technology'}),
+            'jcr_subject': forms.TextInput(attrs={'placeholder': 'e.g. Web Development'}),
             'jcr_address': forms.Textarea(attrs=JCR_ADDRESS_WIDGET_ATTRS),
         }
 
     def clean_jcr_department(self):
         return ' '.join(self.cleaned_data['jcr_department'].split())
+
+    def clean_jcr_subject(self):
+        return ' '.join(self.cleaned_data['jcr_subject'].split())
 
 
 class CourseForm(forms.ModelForm):

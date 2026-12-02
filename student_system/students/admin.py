@@ -37,8 +37,8 @@ class JCRStudentsAdmin(admin.ModelAdmin):
 @admin.register(Teachers)
 class JCRTeachersAdmin(admin.ModelAdmin):
     form = TeacherForm
-    list_display = ('jcr_teacher_id', 'jcr_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address')
-    search_fields = ('jcr_teacher_id', 'jcr_name', 'jcr_email', 'jcr_address')
+    list_display = ('jcr_teacher_id', 'jcr_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_subject', 'jcr_address')
+    search_fields = ('jcr_teacher_id', 'jcr_name', 'jcr_email', 'jcr_subject', 'jcr_address')
     readonly_fields = ('jcr_teacher_id',)
-    list_filter = ('jcr_department',)
+    list_filter = ('jcr_department', 'jcr_subject')
     list_per_page = 10

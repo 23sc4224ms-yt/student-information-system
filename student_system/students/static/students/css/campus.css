@@ -91,7 +91,6 @@ h3 { font-size: 1.1rem; font-weight: 650; }
 .directory-tabs a.selected::after { content: ''; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--teal); border-radius: 3px 3px 0 0; }
 .directory-panel .panel-heading { padding-bottom: 19px; }
 .filter-form { display: grid; grid-template-columns: minmax(210px, 1.9fr) minmax(130px, 1fr) minmax(135px, 1fr) auto; align-items: end; gap: 14px; padding: 2px 25px 25px; }
-.filter-form-teacher { grid-template-columns: minmax(210px, 1.9fr) minmax(160px, 1.1fr) auto; }
 label, .form-label { display: block; margin-bottom: 7px; font-size: .875rem; font-weight: 600; color: #435a67; }
 .form-control, .form-select { display: block; width: 100%; min-height: 43px; padding: 9px 12px; border: 1px solid #d6e0e5; border-radius: 7px; background-color: white; color: var(--ink); font-size: .875rem; line-height: 1.6; }
 .form-select { appearance: none; padding-right: 33px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23576b77' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; }
@@ -324,7 +323,6 @@ label, .form-label { display: block; margin-bottom: 7px; font-size: .875rem; fon
   .topbar { padding-inline: 25px; }
   .site-footer { padding-inline: 25px; }
   .filter-form { grid-template-columns: minmax(210px, 2fr) 1fr 1fr; }
-  .filter-form-teacher { grid-template-columns: minmax(210px, 2fr) 1fr; }
   .filter-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .stats-grid { gap: 14px; }
   .stat-card { padding: 20px 17px; gap: 13px; }
@@ -358,7 +356,6 @@ label, .form-label { display: block; margin-bottom: 7px; font-size: .875rem; fon
   .banner-art { position: absolute; right: -160px; top: 50px; opacity: .18; }
   .banner-label { font-size: .61rem; }
   .filter-form { grid-template-columns: 1fr 1fr; padding-inline: 20px; }
-  .filter-form-teacher { grid-template-columns: 1fr; }
   .search-field { grid-column: 1 / -1; }
   .filter-actions { justify-content: flex-start; }
   .panel-heading { padding: 21px 20px; }
@@ -385,7 +382,7 @@ label, .form-label { display: block; margin-bottom: 7px; font-size: .875rem; fon
 .password-field { position: relative; display: flex; align-items: center; }
 .password-field .form-control { padding-inline-end: 3.1rem; }
 .password-field input::-ms-reveal, .password-field input::-ms-clear { display: none; }
-.password-toggle { position: absolute; inset-block: 4px; inset-inline-end: 4px; min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #526874; }
+.password-toggle { position: absolute; top: 50%; transform: translateY(-50%); inset-inline-end: 4px; z-index: 2; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #526874; cursor: pointer; }
 .password-toggle:hover { color: var(--teal); background: #edf6f2; }
 .password-toggle:focus-visible { outline: 3px solid #dfab42; outline-offset: 2px; }
 .password-toggle .icon { width: 18px; height: 18px; }
