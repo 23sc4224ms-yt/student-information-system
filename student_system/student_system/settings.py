@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     'students',
+    'teacher',
     'crispy_forms',
     'crispy_bootstrap5',
 ]

@@ -8,7 +8,9 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
-from .forms import StudentForm, TeacherForm
+from teacher.forms import TeacherForm
+
+from .forms import StudentForm
 from .models import Students, Subject, Teachers
 
 
@@ -37,6 +39,8 @@ def jcr_teacher_data(index=1, **changes):
 
 
 class JCRCrudMixin:
+    template_prefix = ''
+
     def setUp(self):
         self.admin_user = get_user_model().objects.create_user(username='testadmin', is_staff=True)
         self.client.force_login(self.admin_user)
@@ -64,7 +68,7 @@ class JCRCrudMixin:
         record = self.model.objects.create(**self.data())
         url = reverse(f'{self.kind}_delete', args=[record.pk])
         response = self.client.get(url)
-        self.assertTemplateUsed(response, f'{self.kind}_confirm_delete.html')
+        self.assertTemplateUsed(response, f'{self.template_prefix}{self.kind}_confirm_delete.html')
         self.assertContains(response, 'Confirm delete')
         self.assertContains(response, 'Cancel, keep record')
         self.assertTrue(self.model.objects.filter(pk=record.pk).exists())
@@ -120,7 +124,7 @@ class JCRCrudMixin:
         form = self.form_class(data=self.data(jcr_email=''))
         self.assertFalse(form.is_valid())
         self.assertIn('jcr_email', form.errors)
-        self.assertTemplateUsed(response, f'{self.kind}_form.html')
+        self.assertTemplateUsed(response, f'{self.template_prefix}{self.kind}_form.html')
         self.assertTemplateUsed(response, 'base.html')
 
     def test_post_without_csrf_cannot_create_or_delete(self):
@@ -193,6 +197,7 @@ class JCRStudentCrudTests(JCRCrudMixin, TestCase):
 
 
 class JCRTeacherCrudTests(JCRCrudMixin, TestCase):
+    template_prefix = 'teacher/'
     model = Teachers
     form_class = TeacherForm
     kind = 'teacher'

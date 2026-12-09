@@ -5,8 +5,10 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
+from teacher.forms import TeacherForm
+
 from .accounts import link_account, record_account
-from .forms import StudentForm, TeacherForm
+from .forms import StudentForm
 from .models import Course, Students, Subject, Teachers
 from .tests import jcr_student_data, jcr_teacher_data
 
@@ -55,12 +57,14 @@ class JCRCatalogTests(TestCase):
         self.assertEqual(teacher.jcr_address, '456 Campus Ave, Manila')
         self.assertEqual((teacher.jcr_first_name, teacher.jcr_middle_name, teacher.jcr_last_name), ('Maria', 'Ana', 'Santos'))
         response = self.client.get(reverse('teacher_list'))
+        self.assertTemplateUsed(response, 'teacher/teacher_list.html')
         self.assertContains(response, 'Full Name</th>')
         self.assertContains(response, '>Maria Ana Santos</a>')
         self.assertNotContains(response, 'First Name</th>')
         self.assertNotContains(response, 'Middle Name</th>')
         self.assertNotContains(response, 'Last Name</th>')
         detail = self.client.get(reverse('teacher_detail', args=[teacher.pk]))
+        self.assertTemplateUsed(detail, 'teacher/teacher_detail.html')
         self.assertContains(detail, '456 Campus Ave, Manila')
         self.assertNotContains(detail, '<dt>Subject</dt>')
         self.assertNotContains(detail, 'Data Science')

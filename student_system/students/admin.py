@@ -1,7 +1,7 @@
 from django.contrib import admin
 
-from .forms import CourseForm, StudentForm, SubjectForm, TeacherForm
-from .models import Course, Students, Subject, Teachers
+from .forms import CourseForm, StudentForm, SubjectForm
+from .models import Course, Students, Subject
 
 
 @admin.register(Course)
@@ -31,14 +31,4 @@ class JCRStudentsAdmin(admin.ModelAdmin):
     search_fields = ('jcr_student_id', 'jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_email')
     readonly_fields = ('jcr_student_id',)
     list_filter = ('jcr_course', 'jcr_year_level')
-    list_per_page = 10
-
-
-@admin.register(Teachers)
-class JCRTeachersAdmin(admin.ModelAdmin):
-    form = TeacherForm
-    list_display = ('id', 'jcr_teacher_id', 'full_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address')
-    search_fields = ('jcr_teacher_id', 'jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_email', 'jcr_address')
-    readonly_fields = ('jcr_teacher_id',)
-    list_filter = ('jcr_department',)
     list_per_page = 10

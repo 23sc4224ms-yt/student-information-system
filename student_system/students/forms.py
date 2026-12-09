@@ -86,19 +86,6 @@ class StudentForm(JCRRecordForm):
         return jcr_year
 
 
-class TeacherForm(JCRRecordForm):
-    class Meta:
-        model = Teachers
-        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address']
-        widgets = {
-            'jcr_department': forms.TextInput(attrs={'placeholder': 'e.g. Information Technology'}),
-            'jcr_address': forms.Textarea(attrs=JCR_ADDRESS_WIDGET_ATTRS),
-        }
-
-    def clean_jcr_department(self):
-        return ' '.join(self.cleaned_data['jcr_department'].split())
-
-
 class CourseForm(forms.ModelForm):
     class Meta:
         model = Course

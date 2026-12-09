@@ -7,13 +7,13 @@ from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Q, Value, When
 from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .access import campus_required, campus_role
 from .accounts import account_record, link_account, record_account
-from .forms import AccountCreationForm, CampusAuthenticationForm, CourseForm, StudentForm, SubjectForm, TeacherForm
+from .forms import AccountCreationForm, CampusAuthenticationForm, CourseForm, StudentForm, SubjectForm
 from .models import Course, Students, Subject, Teachers
+from .record_views import jcr_record_delete, jcr_record_form
 
 
 @campus_required('admin', 'student', 'teacher')
@@ -109,58 +109,6 @@ def student_list(request):
     })
 
 
-@campus_required('admin')
-@require_safe
-def teacher_list(request):
-    jcr_records = Teachers.objects.annotate(search_name=Concat(
-        'jcr_first_name', Value(' '), Case(
-            When(jcr_middle_name='', then=Value('')),
-            default=Concat('jcr_middle_name', Value(' ')),
-        ), 'jcr_last_name',
-    ))
-    jcr_query = request.GET.get('q', '').strip()
-    jcr_department = request.GET.get('department', '').strip()
-    if jcr_query:
-        jcr_records = jcr_records.filter(
-            Q(jcr_teacher_id__icontains=jcr_query) | Q(jcr_email__icontains=jcr_query)
-            | Q(jcr_first_name__icontains=jcr_query) | Q(jcr_middle_name__icontains=jcr_query)
-            | Q(jcr_last_name__icontains=jcr_query)
-            | Q(search_name__icontains=jcr_query)
-        )
-    if jcr_department:
-        jcr_records = jcr_records.filter(jcr_department__iexact=jcr_department)
-    jcr_page = Paginator(jcr_records, 10).get_page(request.GET.get('page'))
-    return render(request, 'students/teacher_list.html', {
-        'section': 'teachers', 'kind': 'teacher', 'page_obj': jcr_page,
-        'q': jcr_query, 'selected_department': jcr_department,
-        'department_options': Teachers.objects.order_by('jcr_department').values_list('jcr_department', flat=True).distinct(),
-        'total_count': Teachers.objects.count(), 'list_url': 'teacher_list', 'create_url': 'teacher_create',
-    })
-
-
-def jcr_record_form(request, jcr_model, jcr_form_class, jcr_kind, pk=None):
-    jcr_record = get_object_or_404(jcr_model, pk=pk) if pk is not None else None
-    jcr_form = jcr_form_class(request.POST if request.method == 'POST' else None, instance=jcr_record)
-    if request.method == 'POST' and jcr_form.is_valid():
-        try:
-            with transaction.atomic():
-                jcr_form.save()
-        except IntegrityError:
-            jcr_form.add_error(None, 'This ID or email was just registered by another request. Please check your entries.')
-        else:
-            jcr_saved = jcr_form.instance
-            jcr_id = jcr_saved.jcr_student_id if jcr_kind == 'student' else jcr_saved.jcr_teacher_id
-            messages.success(request, f'{jcr_kind.title()} record {jcr_id} {"updated" if jcr_record else "created"} successfully.')
-            return redirect(f'{jcr_kind}_list')
-    return render(request, f'{jcr_kind}_form.html', {
-        'section': f'{jcr_kind}s', 'kind': jcr_kind, 'form': jcr_form,
-        'title': f'{"Edit" if jcr_record else "Add"} {jcr_kind}',
-        'record': jcr_record, 'list_url': f'{jcr_kind}_list',
-        'student_id_example': f'{timezone.localdate():%y}-SC-0001',
-        'teacher_id_format': 'T-SC-0001',
-    })
-
-
 @campus_required('admin', 'teacher')
 @require_http_methods(['GET', 'POST', 'HEAD'])
 def student_create(request):
@@ -175,37 +123,8 @@ def student_update(request, pk):
 
 @campus_required('admin')
 @require_http_methods(['GET', 'POST', 'HEAD'])
-def teacher_create(request):
-    return jcr_record_form(request, Teachers, TeacherForm, 'teacher')
-
-
-@campus_required('admin')
-@require_http_methods(['GET', 'POST', 'HEAD'])
-def teacher_update(request, pk):
-    return jcr_record_form(request, Teachers, TeacherForm, 'teacher', pk)
-
-
-def jcr_record_delete(request, jcr_model, jcr_kind, pk):
-    jcr_record = get_object_or_404(jcr_model, pk=pk)
-    if request.method == 'POST':
-        jcr_record.delete()
-        messages.success(request, f'{jcr_kind.title()} record deleted successfully.')
-        return redirect(f'{jcr_kind}_list')
-    return render(request, f'{jcr_kind}_confirm_delete.html', {
-        'section': f'{jcr_kind}s', 'kind': jcr_kind, 'record': jcr_record, 'list_url': f'{jcr_kind}_list',
-    })
-
-
-@campus_required('admin')
-@require_http_methods(['GET', 'POST', 'HEAD'])
 def student_delete(request, pk):
     return jcr_record_delete(request, Students, 'student', pk)
-
-
-@campus_required('admin')
-@require_http_methods(['GET', 'POST', 'HEAD'])
-def teacher_delete(request, pk):
-    return jcr_record_delete(request, Teachers, 'teacher', pk)
 
 
 @campus_required('admin', 'teacher', 'student')
@@ -219,19 +138,6 @@ def student_detail(request, pk):
         'kind': 'student', 'record': jcr_record,
         'can_edit_record': campus_role(request.user) in ('admin', 'teacher'),
         'list_url': 'student_list', 'update_url': 'student_update', 'delete_url': 'student_delete',
-    })
-
-
-@campus_required('admin', 'teacher')
-@require_safe
-def teacher_detail(request, pk):
-    jcr_record = get_object_or_404(Teachers, pk=pk)
-    if campus_role(request.user) == 'teacher' and account_record(request.user, 'teacher') != jcr_record:
-        raise PermissionDenied('You can view only your own teacher profile.')
-    return render(request, 'students/record_detail.html', {
-        'section': 'profile' if campus_role(request.user) == 'teacher' else 'teachers',
-        'kind': 'teacher', 'record': jcr_record, 'can_edit_record': campus_role(request.user) == 'admin',
-        'list_url': 'teacher_list', 'update_url': 'teacher_update', 'delete_url': 'teacher_delete',
     })
 
 

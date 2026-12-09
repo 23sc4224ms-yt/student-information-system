@@ -8,8 +8,10 @@ from django.db import connections
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
+from teacher.forms import TeacherForm
+
 from .accounts import link_account, record_account
-from .forms import StudentForm, TeacherForm
+from .forms import StudentForm
 from .models import StudentIDSequence, Students, Subject, TeacherIDSequence, Teachers
 from .tests import jcr_student_data, jcr_teacher_data
 

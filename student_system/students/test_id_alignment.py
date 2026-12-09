@@ -68,16 +68,16 @@ class AlignExistingRecordIDsTests(TransactionTestCase):
                 cursor.execute("SELECT relname, oid FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")
                 tables = dict(cursor.fetchall())
             MigrationExecutor(connection).migrate(after)
+            apps = MigrationExecutor(connection).loader.project_state(after).apps
             for role, model, id_field in (
-                ('student', Students, 'jcr_student_id'), ('teacher', Teachers, 'jcr_teacher_id'),
+                ('student', apps.get_model('students', 'Students'), 'jcr_student_id'),
+                ('teacher', apps.get_model('students', 'Teachers'), 'jcr_teacher_id'),
             ):
                 self.assertEqual(list(model.objects.values_list('id', flat=True)), [1, 2, 3])
                 for row in model.objects.values():
                     original = originals[role][row['jcr_email']]
                     self.assertEqual({k: v for k, v in row.items() if k != 'id'}, {k: v for k, v in original.items() if k != 'id'})
                     self.assertEqual(row['id'], int(row[id_field].rsplit('-', 1)[1]))
-                self.assertEqual(account_record(get_user_model().objects.get(pk=user.pk), role).pk, 2)
-                self.assertEqual(record_account(model.objects.get(pk=2)).pk, user.pk)
                 self.assertTrue(Group.objects.filter(name=f'sis:{role}:2').exists())
                 self.assertEqual(LogEntry.objects.get(content_type__model=model._meta.model_name).object_id, '2')
             with connection.cursor() as cursor:
@@ -88,6 +88,11 @@ class AlignExistingRecordIDsTests(TransactionTestCase):
                     sequence = cursor.fetchone()[0]
                     cursor.execute(f'SELECT nextval(%s)', [sequence])
                     self.assertEqual(cursor.fetchone()[0], 4)
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+            for role, model in (('student', Students), ('teacher', Teachers)):
+                self.assertEqual(account_record(get_user_model().objects.get(pk=user.pk), role).pk, 2)
+                self.assertEqual(record_account(model.objects.get(pk=2)).pk, user.pk)
             with patch('students.models.timezone.localdate', return_value=date(2026, 12, 7)):
                 for model, factory, id_field in (
                     (Students, jcr_student_data, 'jcr_student_id'), (Teachers, jcr_teacher_data, 'jcr_teacher_id'),

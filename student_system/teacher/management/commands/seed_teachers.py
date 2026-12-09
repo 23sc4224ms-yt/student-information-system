@@ -4,7 +4,7 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils.text import slugify
 
-from students.forms import TeacherForm
+from teacher.forms import TeacherForm
 from students.models import Teachers
 
 

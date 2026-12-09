@@ -105,6 +105,7 @@ class Students(models.Model):
     )
     jcr_course = models.CharField('course', max_length=80)
     jcr_address = models.TextField('address', max_length=500, default='')
+    jcr_phone = models.CharField('phone number', max_length=20, blank=True, default='')
 
     class Meta:
         db_table = 'students'

@@ -4,9 +4,11 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
+from teacher.forms import TeacherForm
+
 from .access import campus_role
 from .accounts import account_record, link_account, record_account
-from .forms import AccountCreationForm, TeacherForm
+from .forms import AccountCreationForm
 from .models import Students, Teachers
 from .tests import jcr_student_data, jcr_teacher_data
 
@@ -69,15 +71,21 @@ class RecordSchemaMigrationTests(TransactionTestCase):
                 cursor.execute("SELECT relname, oid FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")
                 tables_before = dict(cursor.fetchall())
             MigrationExecutor(connection).migrate(after)
+            # Inspect the models as they existed at this migration.
+            apps = MigrationExecutor(connection).loader.project_state(after).apps
+            Student = apps.get_model('students', 'Students')
+            Teacher = apps.get_model('students', 'Teachers')
             with connection.cursor() as cursor:
                 cursor.execute("SELECT relname, oid FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")
                 self.assertEqual(dict(cursor.fetchall()), tables_before)
-                for model, record in ((Students, student), (Teachers, teacher)):
+                for model, record in ((Student, student), (Teacher, teacher)):
                     self.assertEqual(model.objects.values(*originals[model._meta.db_table]).get(pk=record.pk), originals[model._meta.db_table])
                     columns = {column.name for column in connection.introspection.get_table_description(cursor, model._meta.db_table)}
                     self.assertEqual(columns, {field.column for field in model._meta.fields})
                     self.assertTrue({'jcr_name', 'jcr_user_id', 'jcr_subject'}.isdisjoint(columns))
-            self.assertEqual(Students._meta.get_field('jcr_student_id').column, 'jcr_student__id')
+            self.assertEqual(Student._meta.get_field('jcr_student_id').column, 'jcr_student__id')
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
             self.assertEqual(record_account(Students.objects.get(pk=student.pk)).pk, student_user.pk)
             self.assertEqual(record_account(Teachers.objects.get(pk=teacher.pk)).pk, teacher_user.pk)
             self.assertEqual(campus_role(get_user_model().objects.get(pk=student_user.pk)), 'student')
@@ -96,10 +104,13 @@ class RecordColumnOrderTests(TransactionTestCase):
         executor = MigrationExecutor(connection)
         try:
             executor.migrate(before)
+            apps = executor.loader.project_state(before).apps
+            Student = apps.get_model('students', 'Students')
+            Teacher = apps.get_model('students', 'Teachers')
             for index, middle in ((1, ''), (2, 'Ana')):
-                Students.objects.create(**jcr_student_data(index, jcr_middle_name=middle, jcr_age=None))
-                Teachers.objects.create(**jcr_teacher_data(index, jcr_middle_name=middle))
-            original_rows = {model: list(model.objects.order_by('pk').values()) for model in (Students, Teachers)}
+                Student.objects.create(**jcr_student_data(index, jcr_middle_name=middle, jcr_age=None))
+                Teacher.objects.create(**jcr_teacher_data(index, jcr_middle_name=middle))
+            original_rows = {model: list(model.objects.order_by('pk').values()) for model in (Student, Teacher)}
             with connection.cursor() as cursor:
                 cursor.execute("SELECT relname, oid FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")
                 original_tables = dict(cursor.fetchall())
@@ -112,11 +123,11 @@ class RecordColumnOrderTests(TransactionTestCase):
                     self.assertEqual(dict(cursor.fetchall()), original_tables)
                     cursor.execute("SELECT conrelid, conname, pg_get_constraintdef(oid, true) FROM pg_constraint WHERE conrelid IN ('public.students'::regclass, 'public.teachers'::regclass) ORDER BY conrelid, conname")
                     self.assertEqual(cursor.fetchall(), original_constraints)
-                    for model in (Students, Teachers):
+                    for model in (Student, Teacher):
                         cursor.execute(f'SELECT * FROM {connection.ops.quote_name(model._meta.db_table)} LIMIT 0')
                         self.assertEqual([column.name for column in cursor.description], list(expected[model._meta.db_table]))
                         self.assertEqual(list(model.objects.order_by('pk').values()), original_rows[model])
-            for model, data in ((Students, jcr_student_data), (Teachers, jcr_teacher_data)):
+            for model, data in ((Student, jcr_student_data), (Teacher, jcr_teacher_data)):
                 with self.assertRaises(IntegrityError), transaction.atomic():
                     model.objects.create(**data(3, jcr_email=data()['jcr_email'].upper()))
                 with self.assertRaises(IntegrityError), transaction.atomic():
