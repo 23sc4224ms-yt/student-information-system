@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 from .models import Course, Students, Subject, Teachers
+from .accounts import available_records
 
 
 JCR_ADDRESS_WIDGET_ATTRS = {
@@ -70,7 +71,7 @@ class StudentForm(JCRRecordForm):
 
     class Meta:
         model = Students
-        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_course', 'jcr_year_level', 'jcr_address']
+        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_year_level', 'jcr_course', 'jcr_address']
         widgets = {
             'jcr_address': forms.Textarea(attrs=JCR_ADDRESS_WIDGET_ATTRS),
         }
@@ -88,18 +89,14 @@ class StudentForm(JCRRecordForm):
 class TeacherForm(JCRRecordForm):
     class Meta:
         model = Teachers
-        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_subject', 'jcr_address']
+        fields = ['jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address']
         widgets = {
             'jcr_department': forms.TextInput(attrs={'placeholder': 'e.g. Information Technology'}),
-            'jcr_subject': forms.TextInput(attrs={'placeholder': 'e.g. Web Development'}),
             'jcr_address': forms.Textarea(attrs=JCR_ADDRESS_WIDGET_ATTRS),
         }
 
     def clean_jcr_department(self):
         return ' '.join(self.cleaned_data['jcr_department'].split())
-
-    def clean_jcr_subject(self):
-        return ' '.join(self.cleaned_data['jcr_subject'].split())
 
 
 class CourseForm(forms.ModelForm):
@@ -157,7 +154,7 @@ class CampusAuthenticationForm(AuthenticationForm):
 class JCRRecordChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj):
         jcr_id = obj.jcr_student_id if isinstance(obj, Students) else obj.jcr_teacher_id
-        return f'{jcr_id} | {obj.jcr_name}'
+        return f'{jcr_id} | {obj.full_name}'
 
 
 class AccountCreationForm(UserCreationForm):
@@ -171,8 +168,8 @@ class AccountCreationForm(UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['student'].queryset = Students.objects.filter(jcr_user__isnull=True)
-        self.fields['teacher'].queryset = Teachers.objects.filter(jcr_user__isnull=True)
+        self.fields['student'].queryset = available_records(Students)
+        self.fields['teacher'].queryset = available_records(Teachers)
         self.fields['password1'].help_text = 'Use at least 8 characters; avoid common, all-numeric, or personal passwords.'
 
     def clean_username(self):

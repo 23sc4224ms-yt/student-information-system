@@ -1,21 +1,21 @@
 -- Run in pgAdmin while connected to student_db.
 -- Student columns in the requested display order.
-SELECT jcr_student_id AS "Student ID", jcr_name AS "Full Name",
-       jcr_age AS "Age", jcr_email AS "Email", jcr_course AS "Course",
-       jcr_year_level AS "Year Level"
+SELECT id, jcr_student__id, jcr_first_name, jcr_middle_name, jcr_last_name,
+       jcr_age, jcr_email, jcr_year_level, jcr_course, jcr_address
 FROM public.students
-ORDER BY jcr_student_id, id;
+ORDER BY id;
 
 -- Teacher records.
-SELECT jcr_teacher_id AS "Teacher ID", jcr_name AS "Full Name",
-       jcr_age AS "Age", jcr_email AS "Email",
-       jcr_department AS "Department", jcr_subject AS "Subject", jcr_address AS "Address"
+SELECT id, jcr_teacher_id, jcr_first_name, jcr_middle_name, jcr_last_name,
+       jcr_age, jcr_email, jcr_department, jcr_address
 FROM public.teachers
-ORDER BY jcr_teacher_id, id;
+ORDER BY id;
 
 -- Equivalent to the first directory page (10 records).
-SELECT * FROM public.students ORDER BY jcr_student_id, id LIMIT 10 OFFSET 0;
-SELECT * FROM public.teachers ORDER BY jcr_teacher_id, id LIMIT 10 OFFSET 0;
+SELECT id, jcr_student__id, jcr_first_name, jcr_middle_name, jcr_last_name,
+       jcr_age, jcr_email, jcr_year_level, jcr_course, jcr_address
+FROM public.students ORDER BY id LIMIT 10 OFFSET 0;
+SELECT * FROM public.teachers ORDER BY id LIMIT 10 OFFSET 0;
 
 -- Counts and migration history.
 SELECT COUNT(*) AS student_count FROM public.students;

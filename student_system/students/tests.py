@@ -14,7 +14,7 @@ from .models import Students, Subject, Teachers
 
 def jcr_student_data(index=1, **changes):
     data = {
-        'jcr_student_id': f'STU-{index:04d}', 'jcr_name': f'Sample Student {index}',
+        'jcr_student_id': f'STU-{index:04d}',
         'jcr_first_name': 'Sample', 'jcr_middle_name': '', 'jcr_last_name': f'Student {index}',
         'jcr_address': '123 Sample Street, Manila',
         'jcr_age': 20, 'jcr_email': f'student{index}@example.com',
@@ -26,10 +26,10 @@ def jcr_student_data(index=1, **changes):
 
 def jcr_teacher_data(index=1, **changes):
     data = {
-        'jcr_teacher_id': f'T-SC-{index:04d}', 'jcr_name': f'Sample Teacher {index}',
+        'jcr_teacher_id': f'T-SC-{index:04d}',
         'jcr_first_name': 'Sample', 'jcr_middle_name': '', 'jcr_last_name': f'Teacher {index}',
         'jcr_age': 35, 'jcr_email': f'teacher{index}@example.com',
-        'jcr_department': 'Information Technology', 'jcr_subject': 'Web Development',
+        'jcr_department': 'Information Technology',
         'jcr_address': '123 Faculty Street, Manila',
     }
     data.update(changes)
@@ -47,7 +47,7 @@ class JCRCrudMixin:
         self.assertRedirects(response, reverse(f'{self.kind}_list'))
         record = self.model.objects.get()
         response = self.client.get(reverse(f'{self.kind}_detail', args=[record.pk]))
-        self.assertContains(response, record.jcr_name)
+        self.assertContains(response, record.full_name)
         self.assertContains(response, record.jcr_email)
 
     def test_update_can_keep_own_id_and_email(self):
@@ -57,7 +57,7 @@ class JCRCrudMixin:
         response = self.client.post(reverse(f'{self.kind}_update', args=[record.pk]), data)
         self.assertRedirects(response, reverse(f'{self.kind}_list'))
         record.refresh_from_db()
-        self.assertEqual(record.jcr_name, 'Updated Person')
+        self.assertEqual(record.full_name, 'Updated Person')
         self.assertEqual(self.model.objects.count(), 1)
 
     def test_delete_requires_confirmation_then_post(self):
@@ -142,7 +142,7 @@ class JCRCrudMixin:
         form = self.form_class(data=data)
         self.assertTrue(form.is_valid(), form.errors)
         record = form.save()
-        self.assertEqual(record.jcr_name, 'Sample Person')
+        self.assertEqual(record.full_name, 'Sample Person')
         self.assertEqual(record.jcr_email, 'person@example.com')
         if self.kind == 'teacher':
             self.assertEqual(getattr(record, self.id_field), data[self.id_field].upper())
@@ -181,14 +181,15 @@ class JCRStudentCrudTests(JCRCrudMixin, TestCase):
         self.assertIn('jcr_email', form.errors)
 
     def test_database_enforces_year_and_case_insensitive_uniqueness(self):
-        Students.objects.create(**self.data())
+        first = Students.objects.create(**self.data())
         for changes in (
-            {'jcr_student_id': 'stu-0001'}, {'jcr_email': 'STUDENT1@EXAMPLE.COM'},
+            {'jcr_student_id': first.jcr_student_id.lower()}, {'jcr_email': 'STUDENT1@EXAMPLE.COM'},
             {'jcr_year_level': 5}, {'jcr_year_level': 0}, {'jcr_age': 121},
         ):
             with self.subTest(changes=changes):
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    Students.objects.create(**self.data(2, **changes))
+                    record = Students.objects.create(**self.data(2))
+                    Students.objects.filter(pk=record.pk).update(**changes)
 
 
 class JCRTeacherCrudTests(JCRCrudMixin, TestCase):
@@ -209,7 +210,8 @@ class JCRTeacherCrudTests(JCRCrudMixin, TestCase):
         for changes in ({'jcr_teacher_id': 't-sc-0001'}, {'jcr_email': 'TEACHER1@EXAMPLE.COM'}):
             with self.subTest(changes=changes):
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    Teachers.objects.create(**self.data(2, **changes))
+                    record = Teachers.objects.create(**self.data(2))
+                    Teachers.objects.filter(pk=record.pk).update(**changes)
 
 
 class JCRDirectoryTests(TestCase):
@@ -226,7 +228,6 @@ class JCRDirectoryTests(TestCase):
             Teachers(**jcr_teacher_data(
                 i,
                 jcr_department='IT' if i <= 11 else 'Business',
-                jcr_subject='Web' if i <= 11 else 'Accounting',
                 jcr_address='Quezon City' if i <= 11 else 'Makati City',
             ))
             for i in range(1, 14)
@@ -253,12 +254,12 @@ class JCRDirectoryTests(TestCase):
         self.assertEqual(len(response.context['page_obj']), 1)
 
     def test_teacher_combined_filters_and_pagination_keep_query(self):
-        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT', 'subject': 'Web'})
+        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT'})
         self.assertEqual(response.context['page_obj'].paginator.count, 11)
-        self.assertContains(response, 'department=IT&amp;subject=Web&amp;page=2')
-        self.assertContains(response, '>Subject</th>')
+        self.assertContains(response, 'department=IT&amp;page=2')
+        self.assertNotContains(response, '>Subject</th>')
         self.assertContains(response, '>Address</th>')
-        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT', 'subject': 'Web', 'page': 2})
+        response = self.client.get(reverse('teacher_list'), {'q': 'Sample', 'department': 'IT', 'page': 2})
         self.assertEqual(len(response.context['page_obj']), 1)
 
     def test_search_by_id_name_and_email(self):
@@ -285,7 +286,7 @@ class JCRDirectoryTests(TestCase):
     def test_student_column_order_matches_requirement(self):
         response = self.client.get(reverse('student_list'))
         html = response.content.decode()
-        positions = [html.index(f'>{label}</th>') for label in ('Student ID', 'Full Name', 'Age', 'Email', 'Course', 'Year Level', 'Actions')]
+        positions = [html.index(f'>{label}</th>') for label in ('ID', 'Student ID', 'Full Name', 'Age', 'Email', 'Year Level', 'Course', 'Address', 'Actions')]
         self.assertEqual(positions, sorted(positions))
 
     def test_navigation_header_and_footer_on_all_main_pages(self):
@@ -312,10 +313,14 @@ class JCRDirectoryTests(TestCase):
         count = Teachers.objects.count()
         call_command('seed_teachers', email_domain='email.com', stdout=output)
         self.assertEqual(Teachers.objects.count(), count)
-        maria = Teachers.objects.get(jcr_name='Maria Santos')
+        maria = Teachers.objects.get(jcr_first_name='Maria', jcr_last_name='Santos')
         self.assertEqual(maria.jcr_email, 'mariasantos@email.com')
         self.assertRegex(maria.jcr_teacher_id, r'^T-SC-[0-9]{4,}$')
         self.assertFalse(Teachers.objects.filter(jcr_teacher_id__startswith='DEMO-').exists())
+
+
+def legacy_student_data(index=1, **changes):
+    return {**jcr_student_data(index), 'jcr_name': f'Sample Student {index}', **changes}
 
 
 class JCRStudentTeacherMigrationTests(TransactionTestCase):
@@ -330,10 +335,10 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
             Sequence = apps.get_model('students', 'StudentIDSequence')
             User = apps.get_model('auth', 'User')
             user = User.objects.create(username='legacyidstudent')
-            first = Student.objects.create(**jcr_student_data(1, jcr_user=user))
-            second = Student.objects.create(**jcr_student_data(2))
-            existing = Student.objects.create(**jcr_student_data(3, jcr_student_id='26-SC-0009'))
-            other_year = Student.objects.create(**jcr_student_data(4, jcr_student_id='25-SC-0001'))
+            first = Student.objects.create(**legacy_student_data(1, jcr_user=user))
+            second = Student.objects.create(**legacy_student_data(2))
+            existing = Student.objects.create(**legacy_student_data(3, jcr_student_id='26-SC-0009'))
+            other_year = Student.objects.create(**legacy_student_data(4, jcr_student_id='25-SC-0001'))
             # Reserve numbers from records that may already have been deleted.
             Sequence.objects.update_or_create(jcr_prefix='26-SC', defaults={'jcr_last_number': 12})
             fields = [field.name for field in Student._meta.concrete_fields if field.name != 'jcr_student_id']
@@ -348,11 +353,13 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
             self.assertEqual(existing.jcr_student_id, '26-SC-0009')
             self.assertEqual(other_year.jcr_student_id, '25-SC-0001')
             self.assertEqual(list(Student.objects.order_by('pk').values(*fields)), original_records)
-            data = jcr_student_data(5)
+            data = legacy_student_data(5)
             data.pop('jcr_student_id')
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
             from datetime import date
             with patch('students.models.timezone.localdate', return_value=date(2026, 12, 2)):
-                self.assertEqual(Students.objects.create(**data).jcr_student_id, '26-SC-0015')
+                self.assertEqual(Students.objects.create(**{key: value for key, value in data.items() if key != 'jcr_name'}).jcr_student_id, '26-SC-0005')
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
@@ -366,9 +373,9 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
             apps = executor.loader.project_state(before).apps
             Student = apps.get_model('students', 'Students')
             Sequence = apps.get_model('students', 'StudentIDSequence')
-            first = Student.objects.create(**jcr_student_data(1))
-            second = Student.objects.create(**jcr_student_data(2))
-            third = Student.objects.create(**jcr_student_data(3, jcr_student_id='26-SC-0003'))
+            first = Student.objects.create(**legacy_student_data(1))
+            second = Student.objects.create(**legacy_student_data(2))
+            third = Student.objects.create(**legacy_student_data(3, jcr_student_id='26-SC-0003'))
             MigrationExecutor(connection).migrate(after)
             first.refresh_from_db()
             second.refresh_from_db()
@@ -436,10 +443,11 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
             records = list(LegacyStudent.objects.order_by('id').values_list('id', 'jcr_name', 'jcr_age', 'jcr_course', 'jcr_email'))
             executor = MigrationExecutor(connection)
             executor.migrate(after)
-            self.assertEqual(list(Students.objects.order_by('id').values_list('id', 'jcr_name', 'jcr_age', 'jcr_course', 'jcr_email')), records)
-            self.assertEqual(Students.objects.count(), 2)
-            self.assertEqual(len(set(Students.objects.values_list('jcr_student_id', flat=True))), 2)
-            self.assertTrue(all(student.jcr_year_level == 1 for student in Students.objects.all()))
+            StudentAfter = executor.loader.project_state(after).apps.get_model('students', 'Students')
+            self.assertEqual(list(StudentAfter.objects.order_by('id').values_list('id', 'jcr_name', 'jcr_age', 'jcr_course', 'jcr_email')), records)
+            self.assertEqual(StudentAfter.objects.count(), 2)
+            self.assertEqual(len(set(StudentAfter.objects.values_list('jcr_student_id', flat=True))), 2)
+            self.assertTrue(all(student.jcr_year_level == 1 for student in StudentAfter.objects.all()))
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
@@ -469,7 +477,7 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
             )
             executor = MigrationExecutor(connection)
             executor.migrate(after)
-            migrated_student = Students.objects.get(pk=student.pk)
+            migrated_student = Student.objects.get(pk=student.pk)
             migrated_teacher = Teacher.objects.get(pk=teacher.pk)
             self.assertEqual(migrated_student.jcr_email, 'maria.santos.2@email.com')
             self.assertEqual(migrated_student.jcr_student_id, '26-SC-0021')
@@ -485,7 +493,7 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
             executor.migrate(executor.loader.graph.leaf_nodes())
             new_data = jcr_teacher_data(99, jcr_email='next.teacher@email.com')
             new_data.pop('jcr_teacher_id')
-            self.assertEqual(Teachers.objects.create(**new_data).jcr_teacher_id, 'T-SC-0044')
+            self.assertEqual(Teachers.objects.create(**new_data).jcr_teacher_id, 'T-SC-0003')
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

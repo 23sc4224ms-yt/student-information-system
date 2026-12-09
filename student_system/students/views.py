@@ -4,12 +4,14 @@ from django.contrib.auth.views import LoginView
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Case, Count, Q, Value, When
+from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .access import campus_required, campus_role
+from .accounts import account_record, link_account, record_account
 from .forms import AccountCreationForm, CampusAuthenticationForm, CourseForm, StudentForm, SubjectForm, TeacherForm
 from .models import Course, Students, Subject, Teachers
 
@@ -73,13 +75,21 @@ def catalog_create(request, kind):
 @campus_required('admin', 'teacher')
 @require_safe
 def student_list(request):
-    jcr_records = Students.objects.all()
+    jcr_records = Students.objects.annotate(search_name=Concat(
+        'jcr_first_name', Value(' '), Case(
+            When(jcr_middle_name='', then=Value('')),
+            default=Concat('jcr_middle_name', Value(' ')),
+        ), 'jcr_last_name',
+    ))
     jcr_query = request.GET.get('q', '').strip()
     jcr_course = request.GET.get('course', '').strip()
     jcr_year = request.GET.get('year_level', '').strip()
     if jcr_query:
         jcr_records = jcr_records.filter(
-            Q(jcr_student_id__icontains=jcr_query) | Q(jcr_name__icontains=jcr_query) | Q(jcr_email__icontains=jcr_query)
+            Q(jcr_student_id__icontains=jcr_query) | Q(jcr_email__icontains=jcr_query)
+            | Q(jcr_first_name__icontains=jcr_query) | Q(jcr_middle_name__icontains=jcr_query)
+            | Q(jcr_last_name__icontains=jcr_query)
+            | Q(search_name__icontains=jcr_query)
         )
     if jcr_course:
         jcr_records = jcr_records.filter(jcr_course__iexact=jcr_course)
@@ -102,24 +112,28 @@ def student_list(request):
 @campus_required('admin')
 @require_safe
 def teacher_list(request):
-    jcr_records = Teachers.objects.all()
+    jcr_records = Teachers.objects.annotate(search_name=Concat(
+        'jcr_first_name', Value(' '), Case(
+            When(jcr_middle_name='', then=Value('')),
+            default=Concat('jcr_middle_name', Value(' ')),
+        ), 'jcr_last_name',
+    ))
     jcr_query = request.GET.get('q', '').strip()
     jcr_department = request.GET.get('department', '').strip()
-    jcr_subject = request.GET.get('subject', '').strip()
     if jcr_query:
         jcr_records = jcr_records.filter(
-            Q(jcr_teacher_id__icontains=jcr_query) | Q(jcr_name__icontains=jcr_query) | Q(jcr_email__icontains=jcr_query)
+            Q(jcr_teacher_id__icontains=jcr_query) | Q(jcr_email__icontains=jcr_query)
+            | Q(jcr_first_name__icontains=jcr_query) | Q(jcr_middle_name__icontains=jcr_query)
+            | Q(jcr_last_name__icontains=jcr_query)
+            | Q(search_name__icontains=jcr_query)
         )
     if jcr_department:
         jcr_records = jcr_records.filter(jcr_department__iexact=jcr_department)
-    if jcr_subject:
-        jcr_records = jcr_records.filter(jcr_subject__iexact=jcr_subject)
     jcr_page = Paginator(jcr_records, 10).get_page(request.GET.get('page'))
     return render(request, 'students/teacher_list.html', {
         'section': 'teachers', 'kind': 'teacher', 'page_obj': jcr_page,
-        'q': jcr_query, 'selected_department': jcr_department, 'selected_subject': jcr_subject,
+        'q': jcr_query, 'selected_department': jcr_department,
         'department_options': Teachers.objects.order_by('jcr_department').values_list('jcr_department', flat=True).distinct(),
-        'subject_options': Teachers.objects.order_by('jcr_subject').values_list('jcr_subject', flat=True).distinct(),
         'total_count': Teachers.objects.count(), 'list_url': 'teacher_list', 'create_url': 'teacher_create',
     })
 
@@ -198,7 +212,7 @@ def teacher_delete(request, pk):
 @require_safe
 def student_detail(request, pk):
     jcr_record = get_object_or_404(Students, pk=pk)
-    if campus_role(request.user) == 'student' and jcr_record.jcr_user_id != request.user.pk:
+    if campus_role(request.user) == 'student' and account_record(request.user, 'student') != jcr_record:
         raise PermissionDenied('You can view only your own student profile.')
     return render(request, 'students/record_detail.html', {
         'section': 'profile' if campus_role(request.user) == 'student' else 'students',
@@ -212,7 +226,7 @@ def student_detail(request, pk):
 @require_safe
 def teacher_detail(request, pk):
     jcr_record = get_object_or_404(Teachers, pk=pk)
-    if campus_role(request.user) == 'teacher' and jcr_record.jcr_user_id != request.user.pk:
+    if campus_role(request.user) == 'teacher' and account_record(request.user, 'teacher') != jcr_record:
         raise PermissionDenied('You can view only your own teacher profile.')
     return render(request, 'students/record_detail.html', {
         'section': 'profile' if campus_role(request.user) == 'teacher' else 'teachers',
@@ -233,7 +247,7 @@ def my_profile(request):
     jcr_role = campus_role(request.user)
     if jcr_role == 'admin':
         return redirect('home')
-    jcr_record = request.user.jcr_student if jcr_role == 'student' else request.user.jcr_teacher
+    jcr_record = account_record(request.user, jcr_role)
     return redirect(f'{jcr_role}_detail', pk=jcr_record.pk)
 
 
@@ -241,9 +255,13 @@ def my_profile(request):
 @require_safe
 def account_list(request):
     jcr_accounts = get_user_model().objects.filter(
-        Q(is_staff=True) | Q(is_superuser=True) | Q(jcr_student__isnull=False) | Q(jcr_teacher__isnull=False)
-    ).select_related('jcr_student', 'jcr_teacher').order_by('username')
+        Q(is_staff=True) | Q(is_superuser=True) | Q(groups__name__startswith='sis:student:')
+        | Q(groups__name__startswith='sis:teacher:')
+    ).distinct().order_by('username')
     jcr_page = Paginator(jcr_accounts, 10).get_page(request.GET.get('page'))
+    for account in jcr_page:
+        account.jcr_student = account_record(account, 'student')
+        account.jcr_teacher = account_record(account, 'teacher')
     return render(request, 'students/account_list.html', {
         'section': 'accounts', 'page_obj': jcr_page, 'kind': 'account',
     })
@@ -259,18 +277,17 @@ def account_create(request):
         try:
             with transaction.atomic():
                 jcr_record = type(jcr_selected).objects.select_for_update().get(pk=jcr_selected.pk)
-                if jcr_record.jcr_user_id:
+                if record_account(jcr_record):
                     jcr_form.add_error(jcr_role, 'This record already has a sign-in account.')
                 else:
                     jcr_user = jcr_form.save(commit=False)
                     jcr_user.email = jcr_record.jcr_email
                     jcr_user.save()
-                    jcr_record.jcr_user = jcr_user
-                    jcr_record.save(update_fields=['jcr_user'])
+                    link_account(jcr_record, jcr_user)
         except IntegrityError:
             jcr_form.add_error(None, 'This username or record was just linked to an account. Choose another.')
         else:
             if not jcr_form.errors:
-                messages.success(request, f'{jcr_role.title()} sign-in account created for {jcr_record.jcr_name}.')
+                messages.success(request, f'{jcr_role.title()} sign-in account created for {jcr_record.full_name}.')
                 return redirect('account_list')
     return render(request, 'students/account_form.html', {'section': 'accounts', 'form': jcr_form})

@@ -27,8 +27,8 @@ class JCRSubjectAdmin(admin.ModelAdmin):
 @admin.register(Students)
 class JCRStudentsAdmin(admin.ModelAdmin):
     form = StudentForm
-    list_display = ('jcr_student_id', 'jcr_name', 'jcr_age', 'jcr_email', 'jcr_course', 'jcr_year_level')
-    search_fields = ('jcr_student_id', 'jcr_name', 'jcr_email')
+    list_display = ('id', 'jcr_student_id', 'full_name', 'jcr_age', 'jcr_email', 'jcr_year_level', 'jcr_course', 'jcr_address')
+    search_fields = ('jcr_student_id', 'jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_email')
     readonly_fields = ('jcr_student_id',)
     list_filter = ('jcr_course', 'jcr_year_level')
     list_per_page = 10
@@ -37,8 +37,8 @@ class JCRStudentsAdmin(admin.ModelAdmin):
 @admin.register(Teachers)
 class JCRTeachersAdmin(admin.ModelAdmin):
     form = TeacherForm
-    list_display = ('jcr_teacher_id', 'jcr_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_subject', 'jcr_address')
-    search_fields = ('jcr_teacher_id', 'jcr_name', 'jcr_email', 'jcr_subject', 'jcr_address')
+    list_display = ('id', 'jcr_teacher_id', 'full_name', 'jcr_age', 'jcr_email', 'jcr_department', 'jcr_address')
+    search_fields = ('jcr_teacher_id', 'jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'jcr_email', 'jcr_address')
     readonly_fields = ('jcr_teacher_id',)
-    list_filter = ('jcr_department', 'jcr_subject')
+    list_filter = ('jcr_department',)
     list_per_page = 10

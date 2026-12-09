@@ -8,6 +8,7 @@ from django.db import connections
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
+from .accounts import link_account, record_account
 from .forms import StudentForm, TeacherForm
 from .models import StudentIDSequence, Students, Subject, TeacherIDSequence, Teachers
 from .tests import jcr_student_data, jcr_teacher_data
@@ -41,7 +42,7 @@ class JCRAutomaticStudentTests(TestCase):
         form.save()
         record.refresh_from_db()
         self.assertEqual(record.jcr_student_id, old_id)
-        self.assertEqual(record.jcr_name, 'Edited Student 1')
+        self.assertEqual(record.full_name, 'Edited Student 1')
 
     def test_middle_name_optional_and_full_name_combined(self):
         self.assertFalse(StudentForm().fields['jcr_middle_name'].required)
@@ -53,7 +54,7 @@ class JCRAutomaticStudentTests(TestCase):
             self.assertTrue(form.is_valid(), form.errors)
             record = form.save(commit=False)
             record.save()
-            self.assertEqual(record.jcr_name, expected)
+            self.assertEqual(record.full_name, expected)
             record.delete()
 
     def test_required_name_address_email_and_course(self):
@@ -70,7 +71,8 @@ class JCRAutomaticStudentTests(TestCase):
         with patch('students.models.timezone.localdate', return_value=date(2027, 1, 1)):
             second = Students.objects.create(**jcr_auto_student_data(2))
         self.assertEqual(first.jcr_student_id, '26-SC-0001')
-        self.assertEqual(second.jcr_student_id, '27-SC-0001')
+        self.assertEqual(second.jcr_student_id, '27-SC-0002')
+        self.assertEqual((first.pk, second.pk), (1, 2))
 
 
 class JCRStudentIDConcurrencyTests(TransactionTestCase):
@@ -127,7 +129,8 @@ class JCRAutomaticTeacherTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             record.save()
         self.assertEqual(record.jcr_teacher_id, '')
-        self.assertEqual(TeacherIDSequence.objects.get(pk='T-SC').jcr_last_number, 0)
+        self.assertIsNone(record.pk)
+        self.assertEqual(TeacherIDSequence.objects.get(pk='T-SC').jcr_last_number, 1)
         record.jcr_email = 'unique@email.com'
         record.save()
         self.assertEqual(record.jcr_teacher_id, 'T-SC-0002')
@@ -161,9 +164,11 @@ class JCRAccountAccessTests(TestCase):
         cls.admin = User.objects.create_user('campusadmin', password=cls.password, is_staff=True)
         cls.student_user = User.objects.create_user('campusstudent', password=cls.password)
         cls.teacher_user = User.objects.create_user('campusteacher', password=cls.password)
-        cls.student = Students.objects.create(**jcr_student_data(1, jcr_user=cls.student_user))
+        cls.student = Students.objects.create(**jcr_student_data(1))
+        link_account(cls.student, cls.student_user)
         cls.other_student = Students.objects.create(**jcr_student_data(2))
-        cls.teacher = Teachers.objects.create(**jcr_teacher_data(1, jcr_user=cls.teacher_user))
+        cls.teacher = Teachers.objects.create(**jcr_teacher_data(1))
+        link_account(cls.teacher, cls.teacher_user)
         cls.other_teacher = Teachers.objects.create(**jcr_teacher_data(2))
 
     def test_sign_in_for_all_three_roles(self):
@@ -222,7 +227,7 @@ class JCRAccountAccessTests(TestCase):
         self.client.force_login(self.student_user)
         self.assertRedirects(self.client.get(reverse('my_profile')), reverse('student_detail', args=[self.student.pk]))
         response = self.client.get(reverse('student_detail', args=[self.student.pk]))
-        self.assertContains(response, self.student.jcr_name)
+        self.assertContains(response, self.student.full_name)
         self.assertContains(response, self.student.jcr_address)
         self.assertNotContains(response, 'Edit record')
         self.assertNotContains(response, 'Delete record')
@@ -271,7 +276,7 @@ class JCRAccountAccessTests(TestCase):
         self.assertTrue(user.check_password(self.password))
         self.assertFalse(user.is_staff)
         self.other_student.refresh_from_db()
-        self.assertEqual(self.other_student.jcr_user_id, user.pk)
+        self.assertEqual(record_account(self.other_student).pk, user.pk)
         self.client.logout()
         response = self.client.post(reverse('login'), {'username': 'newstudent', 'password': self.password})
         self.assertEqual(response.status_code, 302)
@@ -284,8 +289,8 @@ class JCRAccountAccessTests(TestCase):
         })
         self.assertRedirects(response, reverse('account_list'))
         self.other_teacher.refresh_from_db()
-        self.assertEqual(self.other_teacher.jcr_user.username, 'newteacher')
-        self.assertFalse(self.other_teacher.jcr_user.is_staff)
+        self.assertEqual(record_account(self.other_teacher).username, 'newteacher')
+        self.assertFalse(record_account(self.other_teacher).is_staff)
 
     def test_account_form_rejects_mismatches_existing_links_and_admin_role(self):
         self.client.force_login(self.admin)

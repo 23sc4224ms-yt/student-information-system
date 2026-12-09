@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
-{% block title %}{{ title|capfirst }} | JCR Campus{% endblock %}
+{% block title %}{{ title|capfirst }} | Student Information System{% endblock %}
 {% block content %}
 <a class="back-link" href="{% url list_url %}">Back to {{ kind }} records</a>
 <div class="page-heading"><div><p class="eyebrow">{{ kind|upper }} DIRECTORY</p><h1>{{ title|capfirst }}</h1><p class="page-description">{% if record %}Update the information below and save your changes.{% else %}A new record starts with the right information.{% endif %}</p></div></div>

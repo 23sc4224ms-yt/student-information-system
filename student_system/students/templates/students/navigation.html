@@ -1,5 +1,5 @@
 <aside class="sidebar" id="sidebar">
-    <a class="brand" href="{% url 'home' %}"><span class="brand-mark">J</span><span><strong>JCR Campus<span class="brand-period">.</span></strong><small>RECORDS MANAGEMENT</small></span></a>
+    <a class="brand" href="{% url 'home' %}"><span class="brand-mark">S</span><span><strong>Student Information System<span class="brand-period">.</span></strong><small>RECORDS MANAGEMENT</small></span></a>
     <div class="sidebar-rule"></div><p class="nav-label">WORKSPACE</p>
     <nav class="main-navigation" aria-label="Main navigation">
         {% if campus_role != 'student' %}<a href="{% url 'home' %}"{% if section == 'home' %} aria-current="page" class="active"{% endif %}>{% include 'students/icon.html' with name='home' %} Overview</a>{% endif %}

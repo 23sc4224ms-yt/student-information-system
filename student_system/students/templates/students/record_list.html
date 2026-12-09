@@ -1,5 +1,5 @@
 {% extends 'students/base.html' %}
-{% block title %}{{ kind|title }} records | JCR Campus{% endblock %}
+{% block title %}{{ kind|title }} records | Student Information System{% endblock %}
 {% block content %}
 <div class="page-heading">
     <div><p class="eyebrow">CAMPUS DIRECTORY</p><h1>{{ kind|title }} records</h1><p class="page-description">{% if kind == 'student' %}A clear view of every student and their academic journey.{% else %}Keep your faculty information organized and up to date.{% endif %}</p></div>
@@ -15,26 +15,26 @@
         <div><label for="year-filter">Year level</label><select class="form-select" id="year-filter" name="year_level"><option value="">All year levels</option>{% for value, label in year_options %}<option value="{{ value }}"{% if selected_year == value|stringformat:'s' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
         {% else %}
         <div><label for="department-filter">Department</label><select class="form-select" id="department-filter" name="department"><option value="">All departments</option>{% for department in department_options %}<option value="{{ department }}"{% if selected_department == department %} selected{% endif %}>{{ department }}</option>{% endfor %}</select></div>
-        <div><label for="subject-filter">Subject</label><select class="form-select" id="subject-filter" name="subject"><option value="">All subjects</option>{% for subject in subject_options %}<option value="{{ subject }}"{% if selected_subject == subject %} selected{% endif %}>{{ subject }}</option>{% endfor %}</select></div>
         {% endif %}
         <div class="filter-actions"><button class="btn btn-filter" type="submit">{% include 'students/icon.html' with name='filter' %} Filter</button><a class="reset-link" href="{% url list_url %}">Reset</a></div>
     </form>
-    {% if q or selected_course or selected_year or selected_department or selected_subject %}<div class="filter-summary" role="status">{{ page_obj.paginator.count }} matching {{ kind }} record{{ page_obj.paginator.count|pluralize }}{% if q %} for &ldquo;{{ q }}&rdquo;{% endif %} <a href="{% url list_url %}">Clear filters</a></div>{% endif %}
-    <div class="table-responsive" role="region" aria-label="{{ kind|title }} records table" tabindex="0">
-        <table class="records-table"><thead><tr><th scope="col">{% if kind == 'student' %}Student ID{% else %}Teacher ID{% endif %}</th><th scope="col">Full Name</th><th scope="col">Age</th><th scope="col">Email</th><th scope="col">{% if kind == 'student' %}Course{% else %}Department{% endif %}</th><th scope="col">{% if kind == 'student' %}Year Level{% else %}Subject{% endif %}</th>{% if kind == 'teacher' %}<th scope="col">Address</th>{% endif %}<th scope="col" class="actions-column">Actions</th></tr></thead>
+    {% if q or selected_course or selected_year or selected_department %}<div class="filter-summary" role="status">{{ page_obj.paginator.count }} matching {{ kind }} record{{ page_obj.paginator.count|pluralize }}{% if q %} for &ldquo;{{ q }}&rdquo;{% endif %} <a href="{% url list_url %}">Clear filters</a></div>{% endif %}
+    <p class="table-scroll-note" id="directory-scroll-help"{% if not page_obj %} hidden{% endif %}>Scroll left or right to view all columns and actions.</p>
+    <div class="table-responsive" role="region" aria-label="{{ kind|title }} records table" aria-describedby="directory-scroll-help" tabindex="0">
+        <table class="records-table record-directory-table{% if not page_obj %} empty-directory-table{% endif %}"><thead><tr><th scope="col">ID</th><th scope="col">{% if kind == 'student' %}Student ID{% else %}Teacher ID{% endif %}</th><th scope="col">Full Name</th><th scope="col">Age</th><th scope="col">Email</th>{% if kind == 'student' %}<th scope="col">Year Level</th><th scope="col">Course</th>{% else %}<th scope="col">Department</th>{% endif %}<th scope="col">Address</th><th scope="col" class="actions-column">Actions</th></tr></thead>
         <tbody>{% for record in page_obj %}<tr>
+            <td>{{ record.id }}</td>
             <td class="record-id">{% if kind == 'student' %}{{ record.jcr_student_id }}{% else %}{{ record.jcr_teacher_id }}{% endif %}</td>
-            <td><div class="person-cell"><span class="person-avatar avatar-{% cycle 'teal' 'blue' 'purple' 'amber' %}" aria-hidden="true">{{ record.jcr_name|first|upper }}</span><a class="person-name" href="{% if kind == 'student' %}{% url 'student_detail' record.pk %}{% else %}{% url 'teacher_detail' record.pk %}{% endif %}">{{ record.jcr_name }}</a></div></td>
+            <td class="full-name-cell"><a class="person-name" href="{% if kind == 'student' %}{% url 'student_detail' record.pk %}{% else %}{% url 'teacher_detail' record.pk %}{% endif %}">{{ record.full_name }}</a></td>
             <td>{{ record.jcr_age|default_if_none:'—' }}</td><td class="email-cell"><a href="mailto:{{ record.jcr_email }}">{{ record.jcr_email }}</a></td>
-            <td>{% if kind == 'student' %}<span class="course-tag">{{ record.jcr_course }}</span>{% else %}{{ record.jcr_department }}{% endif %}</td>
-            <td>{% if kind == 'student' %}<span class="year-tag">{{ record.get_jcr_year_level_display }}</span>{% else %}{{ record.jcr_subject|default:'—' }}{% endif %}</td>
-            {% if kind == 'teacher' %}<td>{{ record.jcr_address|default:'—'|truncatechars:60 }}</td>{% endif %}
+            {% if kind == 'student' %}<td><span class="year-tag">{{ record.get_jcr_year_level_display }}</span></td><td><span class="course-tag">{{ record.jcr_course }}</span></td>{% else %}<td>{{ record.jcr_department }}</td>{% endif %}
+            <td><span class="record-address" title="{{ record.jcr_address }}">{{ record.jcr_address|default:'—' }}</span></td>
             <td><div class="row-actions">
-                <a class="icon-button view-button" href="{% if kind == 'student' %}{% url 'student_detail' record.pk %}{% else %}{% url 'teacher_detail' record.pk %}{% endif %}" aria-label="View {{ record.jcr_name }}" title="View record">{% include 'students/icon.html' with name='eye' %}</a>
-                <a class="icon-button edit-button" href="{% if kind == 'student' %}{% url 'student_update' record.pk %}{% else %}{% url 'teacher_update' record.pk %}{% endif %}" aria-label="Edit {{ record.jcr_name }}" title="Edit record">{% include 'students/icon.html' with name='edit' %}</a>
-                {% if is_campus_admin %}<a class="icon-button delete-button" href="{% if kind == 'student' %}{% url 'student_delete' record.pk %}{% else %}{% url 'teacher_delete' record.pk %}{% endif %}" aria-label="Delete {{ record.jcr_name }}" title="Delete record">{% include 'students/icon.html' with name='delete' %}</a>{% endif %}
+                <a class="icon-button view-button" href="{% if kind == 'student' %}{% url 'student_detail' record.pk %}{% else %}{% url 'teacher_detail' record.pk %}{% endif %}" aria-label="View {{ record.full_name }}" title="View record">{% include 'students/icon.html' with name='eye' %}</a>
+                <a class="icon-button edit-button" href="{% if kind == 'student' %}{% url 'student_update' record.pk %}{% else %}{% url 'teacher_update' record.pk %}{% endif %}" aria-label="Edit {{ record.full_name }}" title="Edit record">{% include 'students/icon.html' with name='edit' %}</a>
+                {% if is_campus_admin %}<a class="icon-button delete-button" href="{% if kind == 'student' %}{% url 'student_delete' record.pk %}{% else %}{% url 'teacher_delete' record.pk %}{% endif %}" aria-label="Delete {{ record.full_name }}" title="Delete record">{% include 'students/icon.html' with name='delete' %}</a>{% endif %}
             </div></td>
-        </tr>{% empty %}<tr><td colspan="{% if kind == 'student' %}7{% else %}8{% endif %}"><div class="empty-state"><span class="empty-icon">{% include 'students/icon.html' with name=section %}</span><h3>No {{ kind }} records found.</h3><p>{% if total_count %}Try a different search or clear your filters.{% else %}Add your first {{ kind }} to start building the directory.{% endif %}</p><a class="btn btn-primary" href="{% if total_count %}{% url list_url %}{% else %}{% url create_url %}{% endif %}">{% if total_count %}Clear filters{% else %}Add {{ kind }}{% endif %}</a></div></td></tr>{% endfor %}</tbody></table>
+        </tr>{% empty %}<tr><td colspan="{% if kind == 'student' %}9{% else %}8{% endif %}"><div class="empty-state"><span class="empty-icon">{% include 'students/icon.html' with name=section %}</span><h3>No {{ kind }} records found.</h3><p>{% if total_count %}Try a different search or clear your filters.{% else %}Add your first {{ kind }} to start building the directory.{% endif %}</p><a class="btn btn-primary" href="{% if total_count %}{% url list_url %}{% else %}{% url create_url %}{% endif %}">{% if total_count %}Clear filters{% else %}Add {{ kind }}{% endif %}</a></div></td></tr>{% endfor %}</tbody></table>
     </div>
     {% include 'students/pagination.html' %}
 </section>

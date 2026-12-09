@@ -5,6 +5,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
+from .accounts import link_account, record_account
 from .forms import StudentForm, TeacherForm
 from .models import Course, Students, Subject, Teachers
 from .tests import jcr_student_data, jcr_teacher_data
@@ -17,8 +18,10 @@ class JCRCatalogTests(TestCase):
         cls.admin = User.objects.create_user('catalogadmin', is_staff=True, is_superuser=True)
         cls.student_user = User.objects.create_user('catalogstudent')
         cls.teacher_user = User.objects.create_user('catalogteacher')
-        cls.student = Students.objects.create(**jcr_student_data(jcr_user=cls.student_user))
-        cls.teacher = Teachers.objects.create(**jcr_teacher_data(jcr_user=cls.teacher_user))
+        cls.student = Students.objects.create(**jcr_student_data())
+        link_account(cls.student, cls.student_user)
+        cls.teacher = Teachers.objects.create(**jcr_teacher_data())
+        link_account(cls.teacher, cls.teacher_user)
         Subject.objects.get_or_create(jcr_name='Web Development')
 
     def setUp(self):
@@ -37,8 +40,7 @@ class JCRCatalogTests(TestCase):
 
     def test_teacher_form_uses_subject_input_and_address_without_add_subject(self):
         teacher_form = TeacherForm()
-        self.assertIn('jcr_subject', teacher_form.fields)
-        self.assertIsInstance(teacher_form.fields['jcr_subject'].widget, forms.TextInput)
+        self.assertNotIn('jcr_subject', teacher_form.fields)
         self.assertIn('jcr_address', teacher_form.fields)
         form_page = self.client.get(reverse('teacher_create'))
         self.assertNotContains(form_page, 'Add subject')
@@ -49,18 +51,19 @@ class JCRCatalogTests(TestCase):
         ))
         self.assertRedirects(response, reverse('teacher_list'))
         teacher = Teachers.objects.get(jcr_email='teacher2@example.com')
-        self.assertEqual(teacher.jcr_name, 'Maria Ana Santos')
-        self.assertEqual(teacher.jcr_subject, 'Data Science')
+        self.assertEqual(teacher.full_name, 'Maria Ana Santos')
         self.assertEqual(teacher.jcr_address, '456 Campus Ave, Manila')
         self.assertEqual((teacher.jcr_first_name, teacher.jcr_middle_name, teacher.jcr_last_name), ('Maria', 'Ana', 'Santos'))
         response = self.client.get(reverse('teacher_list'))
         self.assertContains(response, 'Full Name</th>')
-        self.assertContains(response, 'Maria Ana Santos')
-        self.assertNotContains(response, 'First name</th>')
+        self.assertContains(response, '>Maria Ana Santos</a>')
+        self.assertNotContains(response, 'First Name</th>')
+        self.assertNotContains(response, 'Middle Name</th>')
+        self.assertNotContains(response, 'Last Name</th>')
         detail = self.client.get(reverse('teacher_detail', args=[teacher.pk]))
         self.assertContains(detail, '456 Campus Ave, Manila')
-        self.assertContains(detail, '<dt>Subject</dt>')
-        self.assertContains(detail, 'Data Science')
+        self.assertNotContains(detail, '<dt>Subject</dt>')
+        self.assertNotContains(detail, 'Data Science')
 
     def test_teacher_names_required_except_middle_and_edit_keeps_id(self):
         for field in ('jcr_first_name', 'jcr_last_name'):
@@ -74,14 +77,13 @@ class JCRCatalogTests(TestCase):
         ), instance=self.teacher)
         self.assertTrue(form.is_valid(), form.errors)
         saved = form.save()
-        self.assertEqual(saved.jcr_name, 'Juan Reyes')
+        self.assertEqual(saved.full_name, 'Juan Reyes')
         self.assertEqual(saved.jcr_teacher_id, 'T-SC-0001')
 
     def test_new_records_reject_unregistered_courses_and_blank_teacher_fields(self):
         for form in (
             StudentForm(data=jcr_student_data(2, jcr_course='UNREGISTERED')),
             TeacherForm(data=jcr_teacher_data(2, jcr_address='   ')),
-            TeacherForm(data=jcr_teacher_data(2, jcr_subject='   ')),
         ):
             self.assertFalse(form.is_valid())
         self.assertEqual(Students.objects.count(), 1)
@@ -191,7 +193,8 @@ class JCRTeacherNameMigrationTests(TransactionTestCase):
                 jcr_department='Information Technology', jcr_address='Taguig City',
             )
             MigrationExecutor(connection).migrate(after)
-            migrated = Teachers.objects.get(pk=teacher.pk)
+            TeacherAfter = MigrationExecutor(connection).loader.project_state(after).apps.get_model('students', 'Teachers')
+            migrated = TeacherAfter.objects.get(pk=teacher.pk)
             self.assertEqual(migrated.jcr_name, 'Paolo Garcia')
             self.assertEqual(migrated.jcr_address, 'Taguig City')
             self.assertEqual(migrated.jcr_subject, '')

@@ -3,15 +3,17 @@ from functools import wraps
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 
+from .accounts import account_record
+
 
 def campus_role(user):
     if not user.is_authenticated or not user.is_active:
         return None
     if user.is_staff or user.is_superuser:
         return 'admin'
-    if hasattr(user, 'jcr_teacher'):
+    if account_record(user, 'teacher'):
         return 'teacher'
-    if hasattr(user, 'jcr_student'):
+    if account_record(user, 'student'):
         return 'student'
     return None
 
