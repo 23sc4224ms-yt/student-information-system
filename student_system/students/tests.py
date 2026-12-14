@@ -312,6 +312,7 @@ class JCRDirectoryTests(TestCase):
         self.assertEqual(response.context['teacher_count'], 13)
         self.assertEqual(response.context['course_count'], 2)
         self.assertEqual(len(response.context['recent_students']), 5)
+        self.assertEqual([year['total'] for year in response.context['year_counts']], [0, 11, 0, 2])
 
     def test_teacher_seed_uses_names_and_is_idempotent(self):
         output = StringIO()
@@ -503,6 +504,129 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class JCRViewRefactorTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from .access import link_account
+
+        User = get_user_model()
+        cls.admin = User.objects.create_user('viewadmin', is_staff=True)
+        cls.student_user = User.objects.create_user('viewstudent')
+        cls.teacher_user = User.objects.create_user('viewteacher')
+        cls.student = Students.objects.create(**jcr_student_data())
+        cls.teacher = Teachers.objects.create(**jcr_teacher_data())
+        link_account(cls.student, cls.student_user)
+        link_account(cls.teacher, cls.teacher_user)
+
+    def test_method_checks_preserve_role_permissions(self):
+        self.client.force_login(self.admin)
+        for route in ('home', 'about', 'student_list', 'teacher_list', 'course_list', 'subject_list', 'account_list'):
+            with self.subTest(route=route):
+                self.assertEqual(self.client.post(reverse(route), {}).status_code, 405)
+                self.assertEqual(self.client.head(reverse(route)).status_code, 200)
+        for route in ('student_create', 'teacher_create', 'course_create', 'subject_create', 'account_create'):
+            self.assertEqual(self.client.put(reverse(route), '{}', content_type='application/json').status_code, 405)
+        for user in (self.student_user, self.teacher_user):
+            self.client.force_login(user)
+            for route in ('teacher_list', 'teacher_create', 'course_create', 'subject_create', 'account_create'):
+                self.assertEqual(self.client.get(reverse(route)).status_code, 403)
+                self.assertEqual(self.client.post(reverse(route), {}).status_code, 403)
+        self.assertEqual(self.client.post(reverse('student_create'), {}).status_code, 200)
+        self.assertEqual(self.client.post(reverse('student_delete', args=[self.student.pk])).status_code, 403)
+        self.client.force_login(self.student_user)
+        self.assertEqual(self.client.get(reverse('student_detail', args=[self.student.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('student_create')).status_code, 403)
+
+    def test_course_and_subject_routes_keep_their_templates_and_validation(self):
+        self.client.force_login(self.admin)
+        for kind, template, data in (
+            ('course', 'students/course_form.html', {'jcr_code': 'TEST', 'jcr_name': 'Test course'}),
+            ('subject', 'students/home.html', {'jcr_name': 'Test subject'}),
+        ):
+            with self.subTest(kind=kind):
+                response = self.client.get(reverse(f'{kind}_create'))
+                self.assertTemplateUsed(response, template)
+                response = self.client.post(reverse(f'{kind}_create'), {})
+                self.assertContains(response, 'This field is required.')
+                response = self.client.post(reverse(f'{kind}_create'), data)
+                self.assertRedirects(response, reverse(f'{kind}_list'))
+                response = self.client.get(reverse(f'{kind}_list'))
+                self.assertContains(response, data['jcr_name'])
+
+    def test_account_profiles_load_in_batches_and_keep_the_first_valid_link(self):
+        from .access import link_account, populate_account_records
+
+        users = [self.student_user, self.teacher_user]
+        for index in range(2, 7):
+            user = get_user_model().objects.create_user(f'viewstudent{index}')
+            record = Students.objects.create(**jcr_student_data(index))
+            link_account(record, user)
+            users.append(user)
+        link_account(Students.objects.order_by('-pk').first(), self.student_user)
+        for subset in (users[:2], users):
+            accounts = get_user_model().objects.filter(pk__in=[user.pk for user in subset]).prefetch_related('groups')
+            with self.assertNumQueries(4):
+                populate_account_records(accounts)
+            accounts = {user.pk: user for user in accounts}
+            self.assertEqual(accounts[self.student_user.pk].jcr_student.pk, self.student.pk)
+            self.assertEqual(accounts[self.teacher_user.pk].jcr_teacher.pk, self.teacher.pk)
+            self.assertIsNone(accounts[self.student_user.pk].jcr_teacher)
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('account_list'))
+        self.assertContains(response, self.student.jcr_student_id)
+        self.assertContains(response, self.teacher.jcr_teacher_id)
+
+    def test_account_creation_links_students_and_teachers_and_hashes_passwords(self):
+        from .access import record_account
+
+        self.client.force_login(self.admin)
+        password = 'Campus!Record!Pass9084'
+        for role, model, data in (('student', Students, jcr_student_data), ('teacher', Teachers, jcr_teacher_data)):
+            with self.subTest(role=role):
+                record = model.objects.create(**data(2))
+                response = self.client.post(reverse('account_create'), {
+                    'username': f'new-{role}', 'role': role, role: record.pk,
+                    'password1': password, 'password2': password,
+                })
+                self.assertRedirects(response, reverse('account_list'))
+                user = record_account(record)
+                self.assertEqual(user.email, record.jcr_email)
+                self.assertTrue(user.check_password(password))
+                self.assertFalse(user.is_staff)
+
+    def test_account_save_rechecks_links_before_creating_a_user(self):
+        from .access import link_account, record_account
+        from .forms import AccountCreationForm
+
+        record = Students.objects.create(**jcr_student_data(2))
+        form = AccountCreationForm(data={
+            'username': 'already-linked', 'role': 'student', 'student': record.pk,
+            'password1': 'Campus!Record!Pass9084', 'password2': 'Campus!Record!Pass9084',
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        link_account(record, self.student_user)
+        self.assertIsNone(form.save())
+        self.assertIn('student', form.errors)
+        self.assertEqual(record_account(record).pk, self.student_user.pk)
+        self.assertFalse(get_user_model().objects.filter(username='already-linked').exists())
+
+    def test_account_save_without_commit_does_not_write_or_link_a_user(self):
+        from .access import record_account
+        from .forms import AccountCreationForm
+
+        record = Students.objects.create(**jcr_student_data(2))
+        form = AccountCreationForm(data={
+            'username': 'uncommitted', 'role': 'student', 'student': record.pk,
+            'password1': 'Campus!Record!Pass9084', 'password2': 'Campus!Record!Pass9084',
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        user = form.save(commit=False)
+        self.assertIsNone(user.pk)
+        self.assertTrue(user.check_password('Campus!Record!Pass9084'))
+        self.assertIsNone(record_account(record))
+        self.assertFalse(get_user_model().objects.filter(username='uncommitted').exists())
 
 
 class JCRTeacherAppMigrationTests(TransactionTestCase):

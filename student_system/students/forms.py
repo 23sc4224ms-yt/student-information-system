@@ -1,10 +1,11 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.db import IntegrityError, transaction
 
 from teacher.models import Teachers
 
-from .access import available_records
+from .access import available_records, link_account, record_account
 from .models import Course, Students, Subject
 
 
@@ -13,6 +14,16 @@ JCR_ADDRESS_WIDGET_ATTRS = {
     'placeholder': 'House / street, barangay, city or municipality, province',
     'autocomplete': 'street-address',
 }
+
+
+def save_valid_form(form, duplicate_message):
+    if not form.is_bound or not form.is_valid():
+        return None
+    try:
+        with transaction.atomic():
+            return form.save()
+    except IntegrityError:
+        form.add_error(None, duplicate_message)
 
 
 class JCRRecordForm(forms.ModelForm):
@@ -166,6 +177,23 @@ class AccountCreationForm(UserCreationForm):
         if get_user_model().objects.filter(username__iexact=username).exists():
             raise forms.ValidationError('This username is already registered.')
         return username
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        if not commit:
+            return user
+        role = self.cleaned_data['role']
+        selected = self.cleaned_data[role]
+        with transaction.atomic():
+            record = type(selected).objects.select_for_update().get(pk=selected.pk)
+            if record_account(record):
+                self.add_error(role, 'This record already has a sign-in account.')
+                return None
+            user.email = record.jcr_email
+            user.save()
+            self.save_m2m()
+            link_account(record, user)
+            return user
 
     def clean(self):
         data = super().clean()

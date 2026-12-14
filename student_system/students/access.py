@@ -8,6 +8,7 @@ from django.db import models
 from django.db.models.functions import Cast, Concat
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
+from django.views.decorators.http import require_http_methods
 
 from teacher.models import Teachers
 
@@ -48,6 +49,23 @@ def available_records(model):
     ).values('name'))
 
 
+def populate_account_records(accounts):
+    """Load each page's linked profiles together, using prefetched groups."""
+    accounts = list(accounts)
+    links = {'student': {}, 'teacher': {}}
+    for account in accounts:
+        for group in account.groups.all():
+            parts = group.name.split(':')
+            if len(parts) == 3 and parts[0] == 'sis' and parts[1] in links and parts[2].isdigit():
+                links[parts[1]].setdefault(account.pk, []).append(int(parts[2]))
+    for role, model in (('student', Students), ('teacher', Teachers)):
+        ids = {pk for account_ids in links[role].values() for pk in account_ids}
+        records = model.objects.in_bulk(ids)
+        for account in accounts:
+            matches = (records[pk] for pk in sorted(links[role].get(account.pk, [])) if pk in records)
+            setattr(account, f'jcr_{role}', next(matches, None))
+
+
 @receiver(post_delete, sender=Students)
 @receiver(post_delete, sender=Teachers)
 def remove_record_account_link(sender, instance, using, **kwargs):
@@ -66,14 +84,15 @@ def campus_role(user):
     return None
 
 
-def campus_required(*roles):
+def campus_required(*roles, methods=('GET', 'HEAD')):
     def decorator(view):
+        checked_view = require_http_methods(methods)(view)
         @login_required
         @wraps(view)
         def wrapped(request, *args, **kwargs):
             if campus_role(request.user) not in roles:
                 raise PermissionDenied('Your account does not have access to this page.')
-            return view(request, *args, **kwargs)
+            return checked_view(request, *args, **kwargs)
         return wrapped
     return decorator
 

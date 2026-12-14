@@ -1,7 +1,7 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import connections, models, router, transaction
-from django.db.models import Max
-from django.db.models.functions import Lower
+from django.db.models import Case, Count, Max, Q, Value, When
+from django.db.models.functions import Concat, Lower
 from django.utils import timezone
 
 
@@ -39,6 +39,20 @@ def save_numbered_record(instance, sequence, id_field, save, args, kwargs):
             setattr(instance, id_field, '')
             raise
 
+
+def jcr_search_records(model, kind, query):
+    if not query:
+        return model.objects.all()
+    records = model.objects.annotate(search_name=Concat(
+        'jcr_first_name', Value(' '), Case(
+            When(jcr_middle_name='', then=Value('')),
+            default=Concat('jcr_middle_name', Value(' ')),
+        ), 'jcr_last_name',
+    ))
+    conditions = Q()
+    for field in (f'jcr_{kind}_id', 'jcr_email', 'jcr_first_name', 'jcr_middle_name', 'jcr_last_name', 'search_name'):
+        conditions |= Q(**{f'{field}__icontains': query})
+    return records.filter(conditions)
 
 class Course(models.Model):
     jcr_code = models.CharField('course code', max_length=80, unique=True)
@@ -130,3 +144,16 @@ class Students(models.Model):
 
     def save(self, *args, **kwargs):
         return save_numbered_record(self, StudentIDSequence, 'jcr_student_id', super().save, args, kwargs)
+
+    @classmethod
+    def dashboard_summary(cls):
+        courses = list(cls.objects.values('jcr_course').annotate(total=Count('pk')).order_by('-total', 'jcr_course'))
+        total = sum(course['total'] for course in courses)
+        years = dict(cls.objects.order_by().values('jcr_year_level').annotate(total=Count('pk')).values_list('jcr_year_level', 'total'))
+        for course in courses:
+            course['percent'] = round(course['total'] / total * 100) if total else 0
+        return {
+            'student_count': total, 'course_count': len(courses), 'courses': courses,
+            'recent_students': cls.objects.order_by('-pk')[:5],
+            'year_counts': [{'label': label, 'total': years.get(year, 0)} for year, label in cls.YearLevel.choices],
+        }

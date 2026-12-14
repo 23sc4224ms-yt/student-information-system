@@ -63,7 +63,7 @@ Production uses HTTPS redirects, secure cookies, and collected static files. Ver
 
 The [Vercel Django guide](https://vercel.com/docs/frameworks/full-stack/django) describes the runtime and static file support. Vercel Hobby and Neon Free have usage limits and require connected accounts. The application uses PostgreSQL for persistent records rather than a local database file in the function.
 
-The current sign-in and password-change flows do not send email. If email features are added, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_USE_TLS` in the hosting environment. Name-based addresses stored in records do not create mailboxes.
+The current sign-in flow does not send email. If email features are added, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_USE_TLS` in the hosting environment. Name-based addresses stored in records do not create mailboxes.
 
 ## Checks
 

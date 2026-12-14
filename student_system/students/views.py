@@ -3,34 +3,25 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.views import LoginView
 from django.core.paginator import Paginator
 from django.core.exceptions import PermissionDenied
-from django.db import IntegrityError, transaction
-from django.db.models import Case, Count, Q, Value, When
-from django.db.models.functions import Concat
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods, require_safe
 
 from teacher.models import Teachers
 
-from .access import account_record, campus_required, campus_role, link_account, record_account
-from .forms import AccountCreationForm, CampusAuthenticationForm, CourseForm, StudentForm, SubjectForm
-from .models import Course, Students, Subject
+from .access import account_record, campus_required, campus_role, populate_account_records
+from .forms import AccountCreationForm, CampusAuthenticationForm, CourseForm, StudentForm, SubjectForm, save_valid_form
+from .models import Course, Students, Subject, jcr_search_records
 
 
 def jcr_record_form(request, jcr_model, jcr_form_class, jcr_kind, pk=None, *, template_name=None):
     jcr_record = get_object_or_404(jcr_model, pk=pk) if pk is not None else None
     jcr_form = jcr_form_class(request.POST if request.method == 'POST' else None, instance=jcr_record)
-    if request.method == 'POST' and jcr_form.is_valid():
-        try:
-            with transaction.atomic():
-                jcr_form.save()
-        except IntegrityError:
-            jcr_form.add_error(None, 'This ID or email was just registered by another request. Please check your entries.')
-        else:
-            jcr_saved = jcr_form.instance
-            jcr_id = jcr_saved.jcr_student_id if jcr_kind == 'student' else jcr_saved.jcr_teacher_id
-            messages.success(request, f'{jcr_kind.title()} record {jcr_id} {"updated" if jcr_record else "created"} successfully.')
-            return redirect(f'{jcr_kind}_list')
+    saved = save_valid_form(jcr_form, 'This ID or email was just registered by another request. Please check your entries.')
+    if saved is not None:
+        jcr_id = getattr(saved, f'jcr_{jcr_kind}_id')
+        messages.success(request, f'{jcr_kind.title()} record {jcr_id} {"updated" if jcr_record else "created"} successfully.')
+        return redirect(f'{jcr_kind}_list')
     return render(request, template_name or f'{jcr_kind}_form.html', {
         'section': f'{jcr_kind}s', 'kind': jcr_kind, 'form': jcr_form,
         'title': f'{"Edit" if jcr_record else "Add"} {jcr_kind}',
@@ -52,74 +43,38 @@ def jcr_record_delete(request, jcr_model, jcr_kind, pk, *, template_name=None):
 
 
 @campus_required('admin', 'student', 'teacher')
-@require_safe
 def home(request):
     if campus_role(request.user) == 'student':
         return redirect('my_profile')
-    jcr_courses = list(Students.objects.values('jcr_course').annotate(total=Count('pk')).order_by('-total', 'jcr_course'))
-    jcr_total = Students.objects.count()
-    for jcr_course in jcr_courses:
-        jcr_course['percent'] = round(jcr_course['total'] / jcr_total * 100) if jcr_total else 0
     return render(request, 'students/home.html', {
-        'section': 'home', 'student_count': jcr_total,
-        'teacher_count': Teachers.objects.count(), 'course_count': len(jcr_courses),
-        'courses': jcr_courses, 'recent_students': Students.objects.order_by('-pk')[:5],
-        'year_counts': [
-            {'label': jcr_label, 'total': Students.objects.filter(jcr_year_level=jcr_year).count()}
-            for jcr_year, jcr_label in Students.YearLevel.choices
-        ],
+        'section': 'home', 'teacher_count': Teachers.objects.count(), **Students.dashboard_summary(),
     })
 
 
 @campus_required('admin', 'student', 'teacher')
-@require_safe
 def about(request):
     return render(request, 'students/about.html', {'section': 'about'})
 
 
 @campus_required('admin')
-@require_safe
-def course_list(request):
-    page = Paginator(Course.objects.all(), 10).get_page(request.GET.get('page'))
-    return render(request, 'students/course_list.html', {
-        'section': 'courses', 'kind': 'course', 'page_obj': page,
-        'list_url': 'course_list', 'create_url': 'course_create',
+def academic_list(request, kind):
+    model = Course if kind == 'course' else Subject
+    template = 'students/course_list.html' if kind == 'course' else 'students/home.html'
+    return render(request, template, {
+        'section': f'{kind}s', 'kind': kind,
+        'page_obj': Paginator(model.objects.all(), 10).get_page(request.GET.get('page')),
+        'list_url': f'{kind}_list', 'create_url': f'{kind}_create',
     })
 
 
-@campus_required('admin')
-@require_http_methods(['GET', 'POST', 'HEAD'])
-def course_create(request):
-    return _academic_form(request, CourseForm, 'course')
-
-
-@campus_required('admin')
-@require_safe
-def subject_list(request):
-    page = Paginator(Subject.objects.all(), 10).get_page(request.GET.get('page'))
-    return render(request, 'students/home.html', {
-        'section': 'subjects', 'kind': 'subject', 'page_obj': page,
-        'list_url': 'subject_list', 'create_url': 'subject_create',
-    })
-
-
-@campus_required('admin')
-@require_http_methods(['GET', 'POST', 'HEAD'])
-def subject_create(request):
-    return _academic_form(request, SubjectForm, 'subject')
-
-
-def _academic_form(request, form_class, kind):
+@campus_required('admin', methods=('GET', 'POST', 'HEAD'))
+def academic_create(request, kind):
+    form_class = CourseForm if kind == 'course' else SubjectForm
     form = form_class(request.POST if request.method == 'POST' else None)
-    if request.method == 'POST' and form.is_valid():
-        try:
-            with transaction.atomic():
-                record = form.save()
-        except IntegrityError:
-            form.add_error(None, f'This {kind} was just registered. Please check the list.')
-        else:
-            messages.success(request, f'{kind.title()} {record} added successfully.')
-            return redirect(f'{kind}_list')
+    record = save_valid_form(form, f'This {kind} was just registered. Please check the list.')
+    if record is not None:
+        messages.success(request, f'{kind.title()} {record} added successfully.')
+        return redirect(f'{kind}_list')
     template_name = 'students/home.html' if kind == 'subject' else 'students/course_form.html'
     return render(request, template_name, {
         'section': f'{kind}s', 'kind': kind, 'form': form, 'list_url': f'{kind}_list',
@@ -127,24 +82,11 @@ def _academic_form(request, form_class, kind):
 
 
 @campus_required('admin', 'teacher')
-@require_safe
 def student_list(request):
-    jcr_records = Students.objects.annotate(search_name=Concat(
-        'jcr_first_name', Value(' '), Case(
-            When(jcr_middle_name='', then=Value('')),
-            default=Concat('jcr_middle_name', Value(' ')),
-        ), 'jcr_last_name',
-    ))
     jcr_query = request.GET.get('q', '').strip()
+    jcr_records = jcr_search_records(Students, 'student', jcr_query)
     jcr_course = request.GET.get('course', '').strip()
     jcr_year = request.GET.get('year_level', '').strip()
-    if jcr_query:
-        jcr_records = jcr_records.filter(
-            Q(jcr_student_id__icontains=jcr_query) | Q(jcr_email__icontains=jcr_query)
-            | Q(jcr_first_name__icontains=jcr_query) | Q(jcr_middle_name__icontains=jcr_query)
-            | Q(jcr_last_name__icontains=jcr_query)
-            | Q(search_name__icontains=jcr_query)
-        )
     if jcr_course:
         jcr_records = jcr_records.filter(jcr_course__iexact=jcr_course)
     if jcr_year:
@@ -163,34 +105,26 @@ def student_list(request):
     })
 
 
-@campus_required('admin', 'teacher')
-@require_http_methods(['GET', 'POST', 'HEAD'])
-def student_create(request):
-    return jcr_record_form(request, Students, StudentForm, 'student')
-
-
-@campus_required('admin', 'teacher')
-@require_http_methods(['GET', 'POST', 'HEAD'])
-def student_update(request, pk):
+@campus_required('admin', 'teacher', methods=('GET', 'POST', 'HEAD'))
+def student_form(request, pk=None):
     return jcr_record_form(request, Students, StudentForm, 'student', pk)
 
 
-@campus_required('admin')
-@require_http_methods(['GET', 'POST', 'HEAD'])
+@campus_required('admin', methods=('GET', 'POST', 'HEAD'))
 def student_delete(request, pk):
     return jcr_record_delete(request, Students, 'student', pk)
 
 
 @campus_required('admin', 'teacher', 'student')
-@require_safe
 def student_detail(request, pk):
+    role = campus_role(request.user)
     jcr_record = get_object_or_404(Students, pk=pk)
-    if campus_role(request.user) == 'student' and account_record(request.user, 'student') != jcr_record:
+    if role == 'student' and account_record(request.user, 'student') != jcr_record:
         raise PermissionDenied('You can view only your own student profile.')
     return render(request, 'students/record_detail.html', {
-        'section': 'profile' if campus_role(request.user) == 'student' else 'students',
+        'section': 'profile' if role == 'student' else 'students',
         'kind': 'student', 'record': jcr_record,
-        'can_edit_record': campus_role(request.user) in ('admin', 'teacher'),
+        'can_edit_record': role in ('admin', 'teacher'),
         'list_url': 'student_list', 'update_url': 'student_update', 'delete_url': 'student_delete',
     })
 
@@ -202,7 +136,6 @@ class CampusLoginView(LoginView):
 
 
 @campus_required('admin', 'student', 'teacher')
-@require_safe
 def my_profile(request):
     jcr_role = campus_role(request.user)
     if jcr_role == 'admin':
@@ -212,42 +145,25 @@ def my_profile(request):
 
 
 @campus_required('admin')
-@require_safe
 def account_list(request):
     jcr_accounts = get_user_model().objects.filter(
         Q(is_staff=True) | Q(is_superuser=True) | Q(groups__name__startswith='sis:student:')
         | Q(groups__name__startswith='sis:teacher:')
-    ).distinct().order_by('username')
+    ).distinct().order_by('username').prefetch_related('groups')
     jcr_page = Paginator(jcr_accounts, 10).get_page(request.GET.get('page'))
-    for account in jcr_page:
-        account.jcr_student = account_record(account, 'student')
-        account.jcr_teacher = account_record(account, 'teacher')
+    populate_account_records(jcr_page)
     return render(request, 'students/account_list.html', {
         'section': 'accounts', 'page_obj': jcr_page, 'kind': 'account',
     })
 
 
-@campus_required('admin')
-@require_http_methods(['GET', 'POST', 'HEAD'])
+@campus_required('admin', methods=('GET', 'POST', 'HEAD'))
 def account_create(request):
     jcr_form = AccountCreationForm(request.POST if request.method == 'POST' else None)
-    if request.method == 'POST' and jcr_form.is_valid():
-        jcr_role = jcr_form.cleaned_data['role']
-        jcr_selected = jcr_form.cleaned_data[jcr_role]
-        try:
-            with transaction.atomic():
-                jcr_record = type(jcr_selected).objects.select_for_update().get(pk=jcr_selected.pk)
-                if record_account(jcr_record):
-                    jcr_form.add_error(jcr_role, 'This record already has a sign-in account.')
-                else:
-                    jcr_user = jcr_form.save(commit=False)
-                    jcr_user.email = jcr_record.jcr_email
-                    jcr_user.save()
-                    link_account(jcr_record, jcr_user)
-        except IntegrityError:
-            jcr_form.add_error(None, 'This username or record was just linked to an account. Choose another.')
-        else:
-            if not jcr_form.errors:
-                messages.success(request, f'{jcr_role.title()} sign-in account created for {jcr_record.full_name}.')
-                return redirect('account_list')
+    user = save_valid_form(jcr_form, 'This username or record was just linked to an account. Choose another.')
+    if user is not None:
+        role = jcr_form.cleaned_data['role']
+        record = jcr_form.cleaned_data[role]
+        messages.success(request, f'{role.title()} sign-in account created for {record.full_name}.')
+        return redirect('account_list')
     return render(request, 'students/account_form.html', {'section': 'accounts', 'form': jcr_form})
