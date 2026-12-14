@@ -1,4 +1,4 @@
-{% extends 'students/base.html' %}
+{% extends 'base.html' %}
 {% block title %}{{ record.full_name }} | Student Information System{% endblock %}
 {% block content %}
 {% if section != 'profile' %}<a class="back-link" href="{% url list_url %}">Back to {{ kind }} records</a>{% endif %}

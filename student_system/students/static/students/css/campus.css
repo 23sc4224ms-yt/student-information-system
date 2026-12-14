@@ -225,8 +225,8 @@ label, .form-label { display: block; margin-bottom: 7px; font-size: .875rem; fon
 .back-link:hover { text-decoration: underline; }
 .form-layout { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(240px, 1fr); align-items: start; gap: 28px; }
 .record-form-layout { width: 100%; max-width: 1050px; }
-.record-catalog-actions { display: flex; justify-content: flex-end; padding: 0 25px 8px; }
-.catalog-form-panel { max-width: 720px; }
+.student-course-actions { display: flex; justify-content: flex-end; padding: 0 25px 8px; }
+.academic-form-panel { max-width: 720px; }
 .form-panel .panel-heading { border-bottom: 1px solid var(--line); }
 .record-form { padding: 25px; }
 .crispy-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; }

@@ -7,13 +7,47 @@ from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Q, Value, When
 from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
 from .access import campus_required, campus_role
 from .accounts import account_record, link_account, record_account
 from .forms import AccountCreationForm, CampusAuthenticationForm, CourseForm, StudentForm, SubjectForm
 from .models import Course, Students, Subject, Teachers
-from .record_views import jcr_record_delete, jcr_record_form
+
+
+def jcr_record_form(request, jcr_model, jcr_form_class, jcr_kind, pk=None, *, template_name=None):
+    jcr_record = get_object_or_404(jcr_model, pk=pk) if pk is not None else None
+    jcr_form = jcr_form_class(request.POST if request.method == 'POST' else None, instance=jcr_record)
+    if request.method == 'POST' and jcr_form.is_valid():
+        try:
+            with transaction.atomic():
+                jcr_form.save()
+        except IntegrityError:
+            jcr_form.add_error(None, 'This ID or email was just registered by another request. Please check your entries.')
+        else:
+            jcr_saved = jcr_form.instance
+            jcr_id = jcr_saved.jcr_student_id if jcr_kind == 'student' else jcr_saved.jcr_teacher_id
+            messages.success(request, f'{jcr_kind.title()} record {jcr_id} {"updated" if jcr_record else "created"} successfully.')
+            return redirect(f'{jcr_kind}_list')
+    return render(request, template_name or f'{jcr_kind}_form.html', {
+        'section': f'{jcr_kind}s', 'kind': jcr_kind, 'form': jcr_form,
+        'title': f'{"Edit" if jcr_record else "Add"} {jcr_kind}',
+        'record': jcr_record, 'list_url': f'{jcr_kind}_list',
+        'student_id_example': f'{timezone.localdate():%y}-SC-0001',
+        'teacher_id_format': 'T-SC-0001',
+    })
+
+
+def jcr_record_delete(request, jcr_model, jcr_kind, pk, *, template_name=None):
+    jcr_record = get_object_or_404(jcr_model, pk=pk)
+    if request.method == 'POST':
+        jcr_record.delete()
+        messages.success(request, f'{jcr_kind.title()} record deleted successfully.')
+        return redirect(f'{jcr_kind}_list')
+    return render(request, template_name or f'{jcr_kind}_confirm_delete.html', {
+        'section': f'{jcr_kind}s', 'kind': jcr_kind, 'record': jcr_record, 'list_url': f'{jcr_kind}_list',
+    })
 
 
 @campus_required('admin', 'student', 'teacher')
@@ -44,19 +78,37 @@ def about(request):
 
 @campus_required('admin')
 @require_safe
-def catalog_list(request, kind):
-    model = Course if kind == 'course' else Subject
-    page = Paginator(model.objects.all(), 10).get_page(request.GET.get('page'))
-    return render(request, 'students/catalog_list.html', {
-        'section': f'{kind}s', 'kind': kind, 'page_obj': page,
-        'list_url': f'{kind}_list', 'create_url': f'{kind}_create',
+def course_list(request):
+    page = Paginator(Course.objects.all(), 10).get_page(request.GET.get('page'))
+    return render(request, 'students/course_list.html', {
+        'section': 'courses', 'kind': 'course', 'page_obj': page,
+        'list_url': 'course_list', 'create_url': 'course_create',
     })
 
 
 @campus_required('admin')
 @require_http_methods(['GET', 'POST', 'HEAD'])
-def catalog_create(request, kind):
-    form_class = CourseForm if kind == 'course' else SubjectForm
+def course_create(request):
+    return _academic_form(request, CourseForm, 'course')
+
+
+@campus_required('admin')
+@require_safe
+def subject_list(request):
+    page = Paginator(Subject.objects.all(), 10).get_page(request.GET.get('page'))
+    return render(request, 'students/home.html', {
+        'section': 'subjects', 'kind': 'subject', 'page_obj': page,
+        'list_url': 'subject_list', 'create_url': 'subject_create',
+    })
+
+
+@campus_required('admin')
+@require_http_methods(['GET', 'POST', 'HEAD'])
+def subject_create(request):
+    return _academic_form(request, SubjectForm, 'subject')
+
+
+def _academic_form(request, form_class, kind):
     form = form_class(request.POST if request.method == 'POST' else None)
     if request.method == 'POST' and form.is_valid():
         try:
@@ -67,7 +119,8 @@ def catalog_create(request, kind):
         else:
             messages.success(request, f'{kind.title()} {record} added successfully.')
             return redirect(f'{kind}_list')
-    return render(request, 'students/catalog_form.html', {
+    template_name = 'students/home.html' if kind == 'subject' else 'students/course_form.html'
+    return render(request, template_name, {
         'section': f'{kind}s', 'kind': kind, 'form': form, 'list_url': f'{kind}_list',
     })
 

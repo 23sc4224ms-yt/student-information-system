@@ -55,8 +55,8 @@
             <footer class="auth-footer">&copy; {% now 'Y' %} Student Information System. All rights reserved.</footer>
         </section>
     </main>
-    {% include 'students/messages.html' %}
-    {% include 'students/interactions.html' %}
+    {% include 'students/home.html#messages' %}
+    {% include 'students/home.html#interactions' %}
     <script src="{% static 'students/js/campus.js' %}?v=20261207-records-v3" defer></script>
 </body>
 </html>

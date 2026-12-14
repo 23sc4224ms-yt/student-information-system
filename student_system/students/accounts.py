@@ -8,6 +8,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import models
 from django.db.models.functions import Cast, Concat
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 from .models import Students, Teachers
 
@@ -44,3 +46,9 @@ def available_records(model):
     )).exclude(account_group__in=Group.objects.filter(
         user__isnull=False,
     ).values('name'))
+
+
+@receiver(post_delete, sender=Students)
+@receiver(post_delete, sender=Teachers)
+def remove_record_account_link(sender, instance, using, **kwargs):
+    Group.objects.using(using).filter(name=record_group_name(instance)).delete()

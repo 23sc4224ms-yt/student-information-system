@@ -5,4 +5,4 @@ class StudentsConfig(AppConfig):
     name = 'students'
 
     def ready(self):
-        from . import signals  # noqa: F401
+        from . import accounts  # noqa: F401

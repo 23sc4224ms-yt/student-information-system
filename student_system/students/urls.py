@@ -1,5 +1,5 @@
 from django.urls import include, path
-from django.contrib.auth.views import LogoutView, PasswordChangeView, PasswordChangeDoneView
+from django.contrib.auth.views import LogoutView
 
 from . import views
 
@@ -9,14 +9,12 @@ urlpatterns = [
     path('profile/', views.my_profile, name='my_profile'),
     path('accounts/', views.account_list, name='account_list'),
     path('accounts/add/', views.account_create, name='account_create'),
-    path('password/change/', PasswordChangeView.as_view(template_name='students/password_change.html', success_url='/students/password/changed/'), name='password_change'),
-    path('password/changed/', PasswordChangeDoneView.as_view(template_name='students/password_change_done.html'), name='password_change_done'),
     path('', views.home, name='home'),
     path('about/', views.about, name='about'),
-    path('courses/', views.catalog_list, {'kind': 'course'}, name='course_list'),
-    path('courses/add/', views.catalog_create, {'kind': 'course'}, name='course_create'),
-    path('subjects/', views.catalog_list, {'kind': 'subject'}, name='subject_list'),
-    path('subjects/add/', views.catalog_create, {'kind': 'subject'}, name='subject_create'),
+    path('courses/', views.course_list, name='course_list'),
+    path('courses/add/', views.course_create, name='course_create'),
+    path('subjects/', views.subject_list, name='subject_list'),
+    path('subjects/add/', views.subject_create, name='subject_create'),
     path('list/', views.student_list, name='student_list'),
     path('add/', views.student_create, name='student_create'),
     path('<int:pk>/', views.student_detail, name='student_detail'),

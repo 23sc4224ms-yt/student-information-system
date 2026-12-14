@@ -1,1 +1,38 @@
-{% extends 'students/record_list.html' %}
+{% extends 'base.html' %}
+{% block title %}Student records | Student Information System{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><p class="eyebrow">CAMPUS DIRECTORY</p><h1>Student records</h1><p class="page-description">A clear view of every student and their academic journey.</p></div>
+    <a class="btn btn-primary" href="{% url create_url %}">{% include 'students/icon.html' with name='plus' %} Add student</a>
+</div>
+<div class="directory-tabs" aria-label="Record directories"><a href="{% url 'student_list' %}" class="selected" aria-current="page">{% include 'students/icon.html' with name='students' %} Students</a>{% if is_campus_admin %}<a href="{% url 'teacher_list' %}">{% include 'students/icon.html' with name='teachers' %} Teachers</a>{% endif %}</div>
+<section class="panel directory-panel" aria-labelledby="directory-heading">
+    <div class="panel-heading"><div class="heading-inline"><h2 id="directory-heading">All students</h2><span class="count-pill">{{ total_count }} total</span></div><span class="muted small-copy">10 records per page</span></div>
+    <form class="filter-form" method="get" action="{% url list_url %}">
+        <div class="search-field"><label for="record-search">Search students</label><div class="search-input">{% include 'students/icon.html' with name='search' %}<input id="record-search" type="search" name="q" value="{{ q }}" placeholder="Search by ID, name, or email" class="form-control" maxlength="150"></div></div>
+        <div><label for="course-filter">Course</label><select class="form-select" id="course-filter" name="course"><option value="">All courses</option>{% for course in course_options %}<option value="{{ course }}"{% if selected_course == course %} selected{% endif %}>{{ course }}</option>{% endfor %}</select></div>
+        <div><label for="year-filter">Year level</label><select class="form-select" id="year-filter" name="year_level"><option value="">All year levels</option>{% for value, label in year_options %}<option value="{{ value }}"{% if selected_year == value|stringformat:'s' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="filter-actions"><button class="btn btn-filter" type="submit">{% include 'students/icon.html' with name='filter' %} Filter</button><a class="reset-link" href="{% url list_url %}">Reset</a></div>
+    </form>
+    {% if q or selected_course or selected_year %}<div class="filter-summary" role="status">{{ page_obj.paginator.count }} matching student record{{ page_obj.paginator.count|pluralize }}{% if q %} for &ldquo;{{ q }}&rdquo;{% endif %} <a href="{% url list_url %}">Clear filters</a></div>{% endif %}
+    <p class="table-scroll-note" id="directory-scroll-help"{% if not page_obj %} hidden{% endif %}>Scroll left or right to view all columns and actions.</p>
+    <div class="table-responsive" role="region" aria-label="Student records table" aria-describedby="directory-scroll-help" tabindex="0">
+        <table class="records-table record-directory-table{% if not page_obj %} empty-directory-table{% endif %}"><thead><tr><th scope="col">ID</th><th scope="col">Student ID</th><th scope="col">Full Name</th><th scope="col">Age</th><th scope="col">Email</th><th scope="col">Year Level</th><th scope="col">Course</th><th scope="col">Address</th><th scope="col" class="actions-column">Actions</th></tr></thead>
+        <tbody>{% for record in page_obj %}<tr>
+            <td>{{ record.id }}</td>
+            <td class="record-id">{{ record.jcr_student_id }}</td>
+            <td class="full-name-cell"><a class="person-name" href="{% url 'student_detail' record.pk %}">{{ record.full_name }}</a></td>
+            <td>{{ record.jcr_age|default_if_none:'—' }}</td><td class="email-cell"><a href="mailto:{{ record.jcr_email }}">{{ record.jcr_email }}</a></td>
+            <td><span class="year-tag">{{ record.get_jcr_year_level_display }}</span></td><td><span class="course-tag">{{ record.jcr_course }}</span></td>
+            <td><span class="record-address" title="{{ record.jcr_address }}">{{ record.jcr_address|default:'—' }}</span></td>
+            <td><div class="row-actions">
+                <a class="icon-button view-button" href="{% url 'student_detail' record.pk %}" aria-label="View {{ record.full_name }}" title="View record">{% include 'students/icon.html' with name='eye' %}</a>
+                <a class="icon-button edit-button" href="{% url 'student_update' record.pk %}" aria-label="Edit {{ record.full_name }}" title="Edit record">{% include 'students/icon.html' with name='edit' %}</a>
+                {% if is_campus_admin %}<a class="icon-button delete-button" href="{% url 'student_delete' record.pk %}" aria-label="Delete {{ record.full_name }}" title="Delete record">{% include 'students/icon.html' with name='delete' %}</a>{% endif %}
+            </div></td>
+        </tr>{% empty %}<tr><td colspan="9"><div class="empty-state"><span class="empty-icon">{% include 'students/icon.html' with name=section %}</span><h3>No student records found.</h3><p>{% if total_count %}Try a different search or clear your filters.{% else %}Add your first student to start building the directory.{% endif %}</p><a class="btn btn-primary" href="{% if total_count %}{% url list_url %}{% else %}{% url create_url %}{% endif %}">{% if total_count %}Clear filters{% else %}Add student{% endif %}</a></div></td></tr>{% endfor %}</tbody></table>
+    </div>
+    {% include 'students/home.html#pagination' %}
+</section>
+<p class="directory-note">{% include 'students/icon.html' with name='info' %} Select a name to view the full record. Use the actions to view{% if can_manage_students %}, edit{% endif %}{% if is_campus_admin %}, or delete{% endif %} records.</p>
+{% endblock %}

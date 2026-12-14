@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Courses | Student Information System{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ACADEMIC SETTINGS</p><h1>Courses</h1><p class="page-description">Manage the courses available when adding students.</p></div><a class="btn btn-primary" href="{% url 'course_create' %}">{% include 'students/icon.html' with name='plus' %} Add course</a></div>
+<section class="panel"><div class="panel-heading"><h2>Available courses</h2><span class="count-pill">{{ page_obj.paginator.count }} total</span></div><div class="table-responsive" role="region" aria-label="Courses" tabindex="0"><table class="records-table"><thead><tr><th scope="col">Course code</th><th scope="col">Course name</th></tr></thead><tbody>{% for record in page_obj %}<tr><td class="record-id">{{ record.jcr_code }}</td><td>{{ record.jcr_name|default:'—' }}</td></tr>{% empty %}<tr><td colspan="2" class="empty-state">No courses have been added.</td></tr>{% endfor %}</tbody></table></div>{% include 'students/home.html#pagination' %}</section>
+{% endblock %}

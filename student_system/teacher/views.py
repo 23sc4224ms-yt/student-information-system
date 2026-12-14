@@ -8,7 +8,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from students.access import campus_required, campus_role
 from students.accounts import account_record
 from students.models import Teachers
-from students.record_views import jcr_record_delete, jcr_record_form
+from students.views import jcr_record_delete, jcr_record_form
 
 from .forms import TeacherForm
 
