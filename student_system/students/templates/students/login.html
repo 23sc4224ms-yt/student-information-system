@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#142d3d">
     <title>Sign in | Student Information System</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="{% static 'students/css/campus.css' %}?v=20261207-fullname-centered-v5">
+    {% include 'base.html#styles' %}
 </head>
 <body class="auth-body">
     <main class="auth-shell">
@@ -55,8 +55,8 @@
             <footer class="auth-footer">&copy; {% now 'Y' %} Student Information System. All rights reserved.</footer>
         </section>
     </main>
-    {% include 'students/home.html#messages' %}
-    {% include 'students/home.html#interactions' %}
+    {% include 'base.html#messages' %}
+    {% include 'base.html#interactions' %}
     <script src="{% static 'students/js/campus.js' %}?v=20261207-records-v3" defer></script>
 </body>
 </html>

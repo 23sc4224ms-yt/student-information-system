@@ -5,12 +5,11 @@ from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods, require_safe
 
-from students.access import campus_required, campus_role
-from students.accounts import account_record
-from students.models import Teachers
+from students.access import account_record, campus_required, campus_role
 from students.views import jcr_record_delete, jcr_record_form
 
 from .forms import TeacherForm
+from .models import Teachers
 
 
 @campus_required('admin')

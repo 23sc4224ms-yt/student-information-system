@@ -10,10 +10,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
-from .access import campus_required, campus_role
-from .accounts import account_record, link_account, record_account
+from teacher.models import Teachers
+
+from .access import account_record, campus_required, campus_role, link_account, record_account
 from .forms import AccountCreationForm, CampusAuthenticationForm, CourseForm, StudentForm, SubjectForm
-from .models import Course, Students, Subject, Teachers
+from .models import Course, Students, Subject
 
 
 def jcr_record_form(request, jcr_model, jcr_form_class, jcr_kind, pk=None, *, template_name=None):

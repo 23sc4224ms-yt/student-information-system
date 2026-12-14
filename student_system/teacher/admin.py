@@ -1,8 +1,7 @@
 from django.contrib import admin
 
-from students.models import Teachers
-
 from .forms import TeacherForm
+from .models import Teachers
 
 
 @admin.register(Teachers)

@@ -1,7 +1,8 @@
 from django import forms
 
 from students.forms import JCR_ADDRESS_WIDGET_ATTRS, JCRRecordForm
-from students.models import Teachers
+
+from .models import Teachers
 
 
 class TeacherForm(JCRRecordForm):

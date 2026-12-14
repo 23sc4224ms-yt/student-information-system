@@ -32,7 +32,7 @@
             </div></td>
         </tr>{% empty %}<tr><td colspan="9"><div class="empty-state"><span class="empty-icon">{% include 'students/icon.html' with name=section %}</span><h3>No student records found.</h3><p>{% if total_count %}Try a different search or clear your filters.{% else %}Add your first student to start building the directory.{% endif %}</p><a class="btn btn-primary" href="{% if total_count %}{% url list_url %}{% else %}{% url create_url %}{% endif %}">{% if total_count %}Clear filters{% else %}Add student{% endif %}</a></div></td></tr>{% endfor %}</tbody></table>
     </div>
-    {% include 'students/home.html#pagination' %}
+    {% include 'base.html#pagination' %}
 </section>
 <p class="directory-note">{% include 'students/icon.html' with name='info' %} Select a name to view the full record. Use the actions to view{% if can_manage_students %}, edit{% endif %}{% if is_campus_admin %}, or delete{% endif %} records.</p>
 {% endblock %}

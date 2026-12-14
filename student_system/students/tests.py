@@ -9,9 +9,10 @@ from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 
 from teacher.forms import TeacherForm
+from teacher.models import Teachers
 
 from .forms import StudentForm
-from .models import Students, Subject, Teachers
+from .models import Students, Subject
 
 
 def jcr_student_data(index=1, **changes):
@@ -125,7 +126,7 @@ class JCRCrudMixin:
         self.assertFalse(form.is_valid())
         self.assertIn('jcr_email', form.errors)
         self.assertTemplateUsed(response, f'{self.template_prefix}{self.kind}_form.html')
-        self.assertTemplateUsed(response, 'base.html')
+        self.assertTemplateUsed(response, f'{self.template_prefix}base.html')
 
     def test_post_without_csrf_cannot_create_or_delete(self):
         client = Client(enforce_csrf_checks=True)
@@ -499,6 +500,74 @@ class JCRStudentTeacherMigrationTests(TransactionTestCase):
             new_data = jcr_teacher_data(99, jcr_email='next.teacher@email.com')
             new_data.pop('jcr_teacher_id')
             self.assertEqual(Teachers.objects.create(**new_data).jcr_teacher_id, 'T-SC-0003')
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class JCRTeacherAppMigrationTests(TransactionTestCase):
+    def test_move_preserves_records_counters_accounts_permissions_and_history(self):
+        from django.contrib.admin.models import CHANGE, LogEntry
+        from django.contrib.auth.models import Group, Permission
+        from django.contrib.contenttypes.models import ContentType
+
+        from teacher.models import TeacherIDSequence
+
+        from .access import account_record
+
+        before = [('teacher', None), ('students', '0014_students_jcr_phone')]
+        after = [('teacher', '0001_initial')]
+        try:
+            MigrationExecutor(connection).migrate(before)
+            old_apps = MigrationExecutor(connection).loader.project_state([
+                ('students', '0014_students_jcr_phone'),
+            ]).apps
+            OldTeacher = old_apps.get_model('students', 'Teachers')
+            OldSequence = old_apps.get_model('students', 'TeacherIDSequence')
+            record = OldTeacher.objects.create(**jcr_teacher_data())
+            original = OldTeacher.objects.values().get(pk=record.pk)
+            OldSequence.objects.update_or_create(jcr_prefix='T-SC', defaults={'jcr_last_number': 8})
+            user = get_user_model().objects.create_user('teacherappmigration')
+            group = Group.objects.create(name=f'sis:teacher:{record.pk}')
+            group.user_set.add(user)
+            content_type, _ = ContentType.objects.get_or_create(app_label='students', model='teachers')
+            permission, _ = Permission.objects.get_or_create(
+                content_type=content_type, codename='change_teachers', defaults={'name': 'Can change teacher'},
+            )
+            user.user_permissions.add(permission)
+            group.permissions.add(permission)
+            log = LogEntry.objects.create(
+                user=user, content_type=content_type, object_id=str(record.pk),
+                object_repr='Sample Teacher 1', action_flag=CHANGE,
+            )
+            tables = set(connection.introspection.table_names())
+
+            executor = MigrationExecutor(connection)
+            executor.migrate(after)
+            state = executor.loader.project_state(after).apps
+            self.assertEqual(state.get_model('teacher', 'Teachers')._meta.db_table, 'teachers')
+            with self.assertRaises(LookupError):
+                state.get_model('students', 'Teachers')
+            self.assertEqual(set(connection.introspection.table_names()), tables)
+            self.assertEqual(Teachers.objects.values().get(pk=record.pk), original)
+            self.assertEqual(TeacherIDSequence.objects.get(pk='T-SC').jcr_last_number, 8)
+            self.assertEqual(account_record(user, 'teacher').pk, record.pk)
+            content_type.refresh_from_db()
+            self.assertEqual(content_type.app_label, 'teacher')
+            self.assertEqual(log.content_type_id, content_type.pk)
+            self.assertTrue(user.user_permissions.filter(pk=permission.pk).exists())
+            self.assertTrue(group.permissions.filter(pk=permission.pk).exists())
+            following = Teachers.objects.create(**jcr_teacher_data(2))
+            self.assertEqual(following.jcr_teacher_id, 'T-SC-0009')
+
+            MigrationExecutor(connection).migrate(before)
+            self.assertEqual(OldTeacher.objects.values().get(pk=record.pk), original)
+            self.assertTrue(OldTeacher.objects.filter(pk=following.pk).exists())
+            self.assertEqual(OldSequence.objects.get(pk='T-SC').jcr_last_number, 9)
+            content_type.refresh_from_db()
+            self.assertEqual(content_type.app_label, 'students')
+            self.assertEqual(LogEntry.objects.get(pk=log.pk).content_type_id, content_type.pk)
+            self.assertTrue(group.user_set.filter(pk=user.pk).exists())
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())

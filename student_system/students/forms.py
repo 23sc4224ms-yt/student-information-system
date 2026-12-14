@@ -2,8 +2,10 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
-from .models import Course, Students, Subject, Teachers
-from .accounts import available_records
+from teacher.models import Teachers
+
+from .access import available_records
+from .models import Course, Students, Subject
 
 
 JCR_ADDRESS_WIDGET_ATTRS = {

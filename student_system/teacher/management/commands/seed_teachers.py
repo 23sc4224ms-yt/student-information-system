@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils.text import slugify
 
 from teacher.forms import TeacherForm
-from students.models import Teachers
+from teacher.models import Teachers
 
 
 class Command(BaseCommand):
